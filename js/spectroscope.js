@@ -77,12 +77,14 @@ window.MainSpectroscope = (function () {
     { name: 'Red',    nm: 665, refract:  1.00 }
   ];
 
-  // Elemental lock targets with dark absorption lines to match (in nm)
+  // Six elemental lock targets with dark absorption lines to match (in nm)
   const ELEMENT_LOCKS = [
-    { name: 'Carbon (墨)', lines: [410, 535], unlocked: false },
-    { name: 'Aurum (金)',  lines: [580, 615], unlocked: false },
+    { name: 'Carbon (墨)',   lines: [410, 535], unlocked: false },
+    { name: 'Aurum (金)',    lines: [580, 615], unlocked: false },
     { name: 'Cinnabar (朱)', lines: [495, 665], unlocked: false },
-    { name: 'Indigo (藍)', lines: [465, 615], unlocked: false }
+    { name: 'Indigo (藍)',   lines: [465, 615], unlocked: false },
+    { name: 'Jade (翠)',     lines: [495, 535], unlocked: false },
+    { name: 'Amber (琥)',    lines: [580, 665], unlocked: false }
   ];
 
   const state = {
@@ -590,7 +592,7 @@ window.MainSpectroscope = (function () {
       ctx.fillText('★  ALL ABSORPTION LINES MATCHED  ★', bx + bw * 0.5, by + 32);
       ctx.fillStyle = PALETTE.goldBright;
       ctx.font = '600 12px Consolas, monospace';
-      ctx.fillText('All 4 Elemental Seals Unlocked · Press ESC to return to the studio', bx + bw * 0.5, by + 59);
+      ctx.fillText(`All ${ELEMENT_LOCKS.length} Elemental Seals Unlocked · Press ESC to return to the studio`, bx + bw * 0.5, by + 59);
     }
 
     ctx.restore();

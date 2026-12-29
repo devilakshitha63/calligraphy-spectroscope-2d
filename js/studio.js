@@ -5,7 +5,7 @@
  * symbols, ornate decorative brushes, and warm golden lantern atmosphere.
  */
 window.StudioRenderer = (function () {
-  const { WORLD, PALETTE, INKS, SCROLL_PAD, SYMBOLS, PROPS, BOUNDS, COLLIDERS } = window.StudioConfig;
+  const { WORLD, PALETTE, INKS, SCROLL_PAD, SYMBOLS, PROPS, BOUNDS, COLLIDERS, STATIONS } = window.StudioConfig;
 
   let staticCanvas = null;
   let staticCtx = null;
@@ -93,6 +93,52 @@ window.StudioRenderer = (function () {
 
     // Decorative brass corner clasps around the entire room frame
     drawRoomFrame(ctx);
+
+    // Narrow pathway walnut-and-parchment partition screens
+    COLLIDERS.filter((c) => c.id.startsWith('screen_')).forEach((scr) => {
+      ctx.save();
+      ctx.fillStyle = 'rgba(18, 10, 5, 0.45)';
+      roundRect(ctx, scr.x + 5, scr.y + 6, scr.w, scr.h, 4);
+      ctx.fill();
+      ctx.fillStyle = '#3d2413';
+      roundRect(ctx, scr.x, scr.y, scr.w, scr.h, 4);
+      ctx.fill();
+      ctx.fillStyle = '#ecd5a4';
+      ctx.fillRect(scr.x + 4, scr.y + 8, scr.w - 8, scr.h - 16);
+      ctx.strokeStyle = PALETTE.gold;
+      ctx.lineWidth = 1.4;
+      roundRect(ctx, scr.x, scr.y, scr.w, scr.h, 4);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Multiple brass spectroscope stations across the expanded studio
+    STATIONS.forEach((st) => {
+      ctx.save();
+      ctx.fillStyle = 'rgba(14, 8, 4, 0.45)';
+      ctx.beginPath();
+      ctx.arc(st.x + 3, st.y + 4, st.r + 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#2b180c';
+      ctx.beginPath();
+      ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.gold;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffe08a';
+      ctx.beginPath();
+      ctx.arc(st.x, st.y, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = '600 9px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(255, 228, 152, 0.8)';
+      ctx.fillText(st.label.split(' ')[0].toUpperCase(), st.x, st.y + st.r + 12);
+      ctx.restore();
+    });
   }
 
   function drawParchmentFloor(ctx, rng) {

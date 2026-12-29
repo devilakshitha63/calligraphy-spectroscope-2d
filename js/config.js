@@ -161,7 +161,17 @@ window.StudioConfig = (function () {
   const COLLIDERS = [
     { id: 'desk_main', x: 206, y: 212, w: 868, h: 336 },
     { id: 'desk_west', x: 36, y: 430, w: 118, h: 108 },
-    { id: 'desk_east', x: 1126, y: 430, w: 118, h: 108 }
+    { id: 'desk_east', x: 1126, y: 430, w: 118, h: 108 },
+    // Narrow parchment divider screens creating guided studio pathways
+    { id: 'screen_sw', x: 360, y: 598, w: 18, h: 98 },
+    { id: 'screen_se', x: 902, y: 598, w: 18, h: 98 }
+  ];
+
+  // Multiple interactive spectroscope stations placed around the studio
+  const STATIONS = [
+    { id: 'station_north', label: 'North Prism Station',    x: 640, y: 178, r: 22 },
+    { id: 'station_west',  label: 'West Refraction Station', x: 162, y: 360, r: 22 },
+    { id: 'station_east',  label: 'East Dispersion Station', x: 1118, y: 360, r: 22 }
   ];
 
   // Floor & wall glowing ancient calligraphic symbols
@@ -187,6 +197,7 @@ window.StudioConfig = (function () {
     PLAYER,
     BOUNDS,
     COLLIDERS,
+    STATIONS,
     SYMBOLS
   };
 })();
