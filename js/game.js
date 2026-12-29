@@ -27,6 +27,7 @@
   const hudInk = document.getElementById('hudInk');
   const hudBrush = document.getElementById('hudBrush');
   const hudHealth = document.getElementById('hudHealth');
+  const hudTimer = document.getElementById('hudTimer');
   const hudSpecBat = document.getElementById('hudSpecBat');
   const hudDashBat = document.getElementById('hudDashBat');
   const hudFps = document.getElementById('hudFps');
@@ -55,6 +56,8 @@
     showGuides: false,
     symbolBoost: 0,
     specBattery: 100,
+    timeLeft: 120,
+    victory: false,
 
     cursor: {
       x: WORLD.centerX,
@@ -190,6 +193,13 @@
     if (hudStatus) {
       hudStatus.textContent = state.paused ? 'PAUSED' : `${WORLD.width}×${WORLD.height}`;
     }
+    if (hudTimer) {
+      const t = Math.max(0, Math.ceil(state.timeLeft));
+      const mm = String(Math.floor(t / 60)).padStart(2, '0');
+      const ss = String(t % 60).padStart(2, '0');
+      hudTimer.textContent = `${mm}:${ss}`;
+      hudTimer.style.color = t <= 25 ? '#ff8b78' : '#ffe07d';
+    }
     if (hudHealth) {
       const hp = Math.round(Player.state.health ?? 100);
       hudHealth.textContent = `HP ${hp}%`;
@@ -239,6 +249,8 @@
   function resetStudio() {
     Player.reset();
     state.specBattery = 100;
+    state.timeLeft = 120;
+    state.victory = false;
     state.cursor.x = WORLD.centerX;
     state.cursor.y = WORLD.centerY;
     state.selectedInkIndex = 0;
@@ -436,6 +448,31 @@
       return;
     }
 
+    // Countdown timer ticks during active play (triggers Game Over at 0:00)
+    if (!state.victory) {
+      state.timeLeft = Math.max(0, state.timeLeft - dt);
+      if (state.timeLeft <= 0) {
+        state.paused = true;
+        btnPause.classList.add('active');
+        btnPause.textContent = 'Resume';
+        updateHUD();
+        AudioSynth.playChime(180);
+        showToast('GAME OVER — Time expired! Press R to retry.');
+        Input.endFrame();
+        return;
+      }
+    } else {
+      // Final celebratory completion fireworks animation
+      if (Math.random() < dt * 4.5) {
+        spawnBurst(
+          160 + Math.random() * 960,
+          140 + Math.random() * 440,
+          Math.random() > 0.5 ? 'rgba(255,224,132,ALPHA)' : 'rgba(126,245,168,ALPHA)',
+          24
+        );
+      }
+    }
+
     // Spectroscope battery drains faster while open (4.2%/s) and recharges while closed
     if (Spectro.isOpen()) {
       state.specBattery = Math.max(0, state.specBattery - dt * 4.2);
@@ -477,9 +514,7 @@
         }
         if (ev.allUnlocked) {
           state.symbolBoost = 2.0;
-          state.paused = true;
-          btnPause.classList.add('active');
-          btnPause.textContent = 'Resume';
+          state.victory = true;
           spawnBurst(WORLD.centerX, WORLD.centerY, 'rgba(126,245,168,ALPHA)', 48);
           spawnBurst(WORLD.centerX, WORLD.centerY, 'rgba(255,224,132,ALPHA)', 48);
           showToast('★ LEVEL 2 VICTORY! All 6 Elemental Seals Unlocked — Press R to play again!');
