@@ -238,6 +238,7 @@
 
   function resetStudio() {
     Player.reset();
+    state.specBattery = 100;
     state.cursor.x = WORLD.centerX;
     state.cursor.y = WORLD.centerY;
     state.selectedInkIndex = 0;
@@ -441,8 +442,14 @@
       if (state.specBattery <= 0) {
         Spectro.close();
         if (btnSpectro) btnSpectro.classList.remove('active');
-        AudioSynth.playChime(220);
-        showToast('Spectroscope battery depleted! Recharging...');
+        state.paused = true;
+        btnPause.classList.add('active');
+        btnPause.textContent = 'Resume';
+        updateHUD();
+        AudioSynth.playChime(180);
+        showToast('GAME OVER — Spectroscope battery depleted! Press R to retry.');
+        Input.endFrame();
+        return;
       }
     } else {
       state.specBattery = Math.min(100, state.specBattery + dt * 6.5);
@@ -459,11 +466,15 @@
         }
         if (ev.allUnlocked) {
           state.symbolBoost = 2.0;
-          spawnBurst(WORLD.centerX, WORLD.centerY, 'rgba(126,245,168,ALPHA)', 40);
-          spawnBurst(WORLD.centerX, WORLD.centerY, 'rgba(255,224,132,ALPHA)', 40);
+          state.paused = true;
+          btnPause.classList.add('active');
+          btnPause.textContent = 'Resume';
+          spawnBurst(WORLD.centerX, WORLD.centerY, 'rgba(126,245,168,ALPHA)', 48);
+          spawnBurst(WORLD.centerX, WORLD.centerY, 'rgba(255,224,132,ALPHA)', 48);
+          showToast('★ LEVEL 2 VICTORY! All 6 Elemental Seals Unlocked — Press R to play again!');
         }
         if (ev.chime) AudioSynth.playChime(ev.chime);
-        if (ev.toast) showToast(ev.toast);
+        if (ev.toast && !ev.allUnlocked) showToast(ev.toast);
       }
       if (btnSpectro) btnSpectro.classList.toggle('active', Spectro.isOpen());
       Emitter.update(dt);
