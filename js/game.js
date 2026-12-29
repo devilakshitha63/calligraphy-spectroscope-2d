@@ -438,11 +438,18 @@
     // Spectroscope battery drains gently while open, recharges while closed
     if (Spectro.isOpen()) {
       state.specBattery = Math.max(0, state.specBattery - dt * 2.5);
+      if (state.specBattery <= 0) {
+        Spectro.close();
+        if (btnSpectro) btnSpectro.classList.remove('active');
+        AudioSynth.playChime(220);
+        showToast('Spectroscope battery depleted! Recharging...');
+      }
     } else {
       state.specBattery = Math.min(100, state.specBattery + dt * 6.5);
     }
 
     // While the main spectroscope bench is open, route keyboard & mouse to it
+    // while ink spills continue patrolling the studio floor
     if (Spectro.isOpen()) {
       const ev = Spectro.update(dt, Input);
       if (ev) {
@@ -460,6 +467,7 @@
       }
       if (btnSpectro) btnSpectro.classList.toggle('active', Spectro.isOpen());
       Emitter.update(dt);
+      if (window.InkSpills) window.InkSpills.update(dt, Player.state);
       Input.endFrame();
       return;
     }
