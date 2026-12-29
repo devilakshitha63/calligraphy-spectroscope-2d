@@ -77,14 +77,14 @@ window.MainSpectroscope = (function () {
     { name: 'Red',    nm: 665, refract:  1.00 }
   ];
 
-  // Six elemental lock targets with dark absorption lines to match (in nm)
+  // Six elemental lock targets with 3-wavelength absorption patterns (must lock IN SEQUENCE)
   const ELEMENT_LOCKS = [
-    { name: 'Carbon (墨)',   lines: [410, 535], unlocked: false },
-    { name: 'Aurum (金)',    lines: [580, 615], unlocked: false },
-    { name: 'Cinnabar (朱)', lines: [495, 665], unlocked: false },
-    { name: 'Indigo (藍)',   lines: [465, 615], unlocked: false },
-    { name: 'Jade (翠)',     lines: [495, 535], unlocked: false },
-    { name: 'Amber (琥)',    lines: [580, 665], unlocked: false }
+    { name: 'Carbon (墨)',   lines: [410, 535, 615], unlocked: false },
+    { name: 'Aurum (金)',    lines: [465, 580, 665], unlocked: false },
+    { name: 'Cinnabar (朱)', lines: [495, 615, 665], unlocked: false },
+    { name: 'Indigo (藍)',   lines: [410, 465, 535], unlocked: false },
+    { name: 'Jade (翠)',     lines: [465, 495, 580], unlocked: false },
+    { name: 'Amber (琥)',    lines: [535, 580, 665], unlocked: false }
   ];
 
   const state = {
@@ -191,26 +191,25 @@ window.MainSpectroscope = (function () {
       return { chime: 240, toast: 'Align the spectroscope (>65%) to lock absorption lines' };
     }
     const tol = 18;
-    for (const nm of elem.lines) {
-      if (!state.lockedLines.includes(nm) && Math.abs(state.filterNm - nm) <= tol) {
-        state.lockedLines.push(nm);
-        state.pulseProgress = 0;
-        if (state.lockedLines.length >= elem.lines.length) {
-          elem.unlocked = true;
-          const allDone = ELEMENT_LOCKS.every((e) => e.unlocked);
-          if (allDone) {
-            state.lockedLines = [];
-            return { chime: 1046.5, allUnlocked: true, toast: '★ SUCCESS! All elemental absorption lines matched & seals unlocked!' };
-          }
-          const nextIdx = (state.elementIdx + 1) % ELEMENT_LOCKS.length;
-          state.elementIdx = nextIdx;
+    const nextNm = elem.lines[state.lockedLines.length];
+    if (nextNm !== undefined && Math.abs(state.filterNm - nextNm) <= tol) {
+      state.lockedLines.push(nextNm);
+      state.pulseProgress = 0;
+      if (state.lockedLines.length >= elem.lines.length) {
+        elem.unlocked = true;
+        const allDone = ELEMENT_LOCKS.every((e) => e.unlocked);
+        if (allDone) {
           state.lockedLines = [];
-          return { chime: 880, toast: `★ ${elem.name} seal unlocked! Next: ${ELEMENT_LOCKS[nextIdx].name}` };
+          return { chime: 1046.5, allUnlocked: true, toast: '★ SUCCESS! All elemental absorption sequences matched & seals unlocked!' };
         }
-        return { chime: 698.46, toast: `Locked ${nm} nm absorption line for ${elem.name}` };
+        const nextIdx = (state.elementIdx + 1) % ELEMENT_LOCKS.length;
+        state.elementIdx = nextIdx;
+        state.lockedLines = [];
+        return { chime: 880, toast: `★ ${elem.name} unlocked! Next: ${ELEMENT_LOCKS[nextIdx].name}` };
       }
+      return { chime: 698.46, toast: `Locked ${nextNm} nm! Next in sequence: ${elem.lines[state.lockedLines.length]} nm` };
     }
-    return { chime: 280, toast: `Tune Filter λ closer to target: ${elem.lines.filter((n) => !state.lockedLines.includes(n)).join(' / ')} nm` };
+    return { chime: 260, toast: `Sequence required: tune Filter λ to ${nextNm} nm next (${state.lockedLines.length}/${elem.lines.length})` };
   }
 
   function autoCalibrate() {
