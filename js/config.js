@@ -12,6 +12,24 @@ window.CalligraphyApp = window.CalligraphyApp || {};
       rollerWidth: 38,
       rollerOverhang: 34,
     },
+    studio: {
+      // Walkable studio room interior bounded by carved wooden & brass walls
+      minX: -430,
+      maxX: 2830,
+      minY: -340,
+      maxY: 1100,
+      wallThickness: 28,
+    },
+    player: {
+      radius: 26,
+      maxSpeed: 310, // world pixels per second
+      accel: 1650,
+      friction: 11,
+      turnSpeed: 12,
+      startX: 340,
+      startY: 585,
+      lensOffset: 44, // distance from player center to handheld spectroscope lens tip
+    },
     camera: {
       minZoom: 0.4,
       maxZoom: 2.6,

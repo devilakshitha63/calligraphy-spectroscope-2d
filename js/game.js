@@ -22,6 +22,7 @@ window.CalligraphyApp = window.CalligraphyApp || {};
 
       this.parchment = new App.ParchmentStudio();
       this.brush = new App.CalligraphyBrush(this.parchment);
+      this.player = new App.Player(this.parchment);
       this.spectroscope = new App.Spectroscope(
         this.parchment,
         document.getElementById("spectroscope-canvas")
@@ -29,6 +30,7 @@ window.CalligraphyApp = window.CalligraphyApp || {};
 
       this.showGuides = true;
       this.helpVisible = false;
+      this.followPlayer = true;
 
       // Camera tracks the world-space point centered in the viewport
       this.camera = {
@@ -89,6 +91,7 @@ window.CalligraphyApp = window.CalligraphyApp || {};
           this.brush.endStroke();
         },
         onPanScreen: (dx, dy) => {
+          this.followPlayer = false;
           this.camera.targetX -= dx / this.camera.targetZoom;
           this.camera.targetY -= dy / this.camera.targetZoom;
           this._clampCameraTarget();
@@ -171,24 +174,25 @@ window.CalligraphyApp = window.CalligraphyApp || {};
     }
 
     resetView(instant) {
-      // Frame the carved wooden desk, ink bottles, brushes, glowing floor symbols & scroll
+      // Frame the carved wooden desk, scholar, ink bottles, brushes, glowing floor symbols & scroll
       const fitZoom = App.clamp(
         Math.min((this.viewHeight - 160) / (this.parchment.height + 420), 0.88),
         App.CONFIG.camera.minZoom,
         0.92
       );
+      this.followPlayer = true;
       this.camera.targetZoom = fitZoom;
-      const visibleWorldW = this.viewWidth / fitZoom;
-      this.camera.targetX = Math.min(
-        this.parchment.width * 0.5,
-        Math.max(visibleWorldW * 0.5 - 360, 420)
-      );
-      this.camera.targetY = this.parchment.height * 0.5 - 18;
-
       if (instant) {
+        this.player.reset();
+        this.camera.targetX = this.player.x + 120;
+        this.camera.targetY = this.parchment.height * 0.5 - 18;
         this.camera.x = this.camera.targetX;
         this.camera.y = this.camera.targetY;
         this.camera.zoom = this.camera.targetZoom;
+      } else {
+        this.camera.targetX = this.player.x;
+        this.camera.targetY = this.player.y;
+        this._clampCameraTarget();
       }
     }
 
@@ -282,11 +286,17 @@ window.CalligraphyApp = window.CalligraphyApp || {};
       if (this.input.isDown("KeyW") || this.input.isDown("ArrowUp")) moveY -= 1;
       if (this.input.isDown("KeyS") || this.input.isDown("ArrowDown")) moveY += 1;
 
-      if (moveX !== 0 || moveY !== 0) {
-        const len = Math.hypot(moveX, moveY);
-        const speed = (App.CONFIG.camera.panSpeed / this.camera.zoom) * dt;
-        this.camera.targetX += (moveX / len) * speed;
-        this.camera.targetY += (moveY / len) * speed;
+      const moving = this.player.update(dt, moveX, moveY);
+      if (moving) {
+        this.followPlayer = true;
+      }
+
+      if (this.followPlayer) {
+        // Gentle camera look-ahead toward the handheld spectroscope cone
+        const lookX = Math.cos(this.player.facing) * 65;
+        const lookY = Math.sin(this.player.facing) * 35;
+        this.camera.targetX = this.player.x + lookX;
+        this.camera.targetY = this.player.y + lookY;
         this._clampCameraTarget();
       }
 
@@ -304,7 +314,7 @@ window.CalligraphyApp = window.CalligraphyApp || {};
     _update(dt) {
       this._updateKeyboardMotion(dt);
 
-      const camSmooth = 1 - Math.exp(-App.CONFIG.camera.smoothing * dt);
+      const camSmooth = 1 - Math.exp(-App.CONFIG.camera.smoothing * 0.65 * dt);
       this.camera.x = App.lerp(this.camera.x, this.camera.targetX, camSmooth);
       this.camera.y = App.lerp(this.camera.y, this.camera.targetY, camSmooth);
       this.camera.zoom = App.lerp(this.camera.zoom, this.camera.targetZoom, camSmooth);
@@ -316,13 +326,16 @@ window.CalligraphyApp = window.CalligraphyApp || {};
       this.input.pointer.worldX = worldPtr.x;
       this.input.pointer.worldY = worldPtr.y;
 
-      this.spectroscope.update(dt, worldPtr.x, this.input.pointer.inside);
+      // When auto-sweep is off, track the scholar's handheld spectroscope lens live
+      const lens = this.player.getLensPosition();
+      const targetScanX =
+        this.input.pointer.leftDown && this.input.pointer.inside ? worldPtr.x : lens.x;
+      const trackActive = this.input.pointer.leftDown || !this.spectroscope.sweepActive;
+      this.spectroscope.update(dt, targetScanX, trackActive);
 
       // Update telemetry strip
       this.hud.zoom.textContent = `${Math.round(this.camera.zoom * 100)}%`;
-      const cx = Math.round(App.clamp(worldPtr.x, 0, this.parchment.width));
-      const cy = Math.round(App.clamp(worldPtr.y, 0, this.parchment.height));
-      this.hud.coords.textContent = `${cx}, ${cy}`;
+      this.hud.coords.textContent = `${Math.round(this.player.x)}, ${Math.round(this.player.y)}`;
       this.canvas.style.cursor = this.input.pointer.panDown ? "grabbing" : "none";
     }
 
@@ -352,6 +365,7 @@ window.CalligraphyApp = window.CalligraphyApp || {};
         activeInkIndex: this.brush.inkIndex,
       });
       this.spectroscope.renderBeamOverlay(ctx);
+      this.player.render(ctx, this.elapsedTime, this.spectroscope);
       this.parchment.renderAmbientMotes(ctx, this.elapsedTime, this.lastDt);
 
       ctx.restore();

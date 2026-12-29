@@ -52,6 +52,52 @@ window.CalligraphyApp = window.CalligraphyApp || {};
         { x: 382, y: -116, r: 21, shape: "round", inkIdx: 3, cap: "cork" },
         { x: 454, y: -110, r: 23, shape: "oct", inkIdx: 4, cap: "brass" },
       ];
+
+      // Studio room perimeter walls & solid desk prop colliders for player collision
+      this.studioBounds = {
+        minX: App.CONFIG.studio.minX,
+        maxX: App.CONFIG.studio.maxX,
+        minY: App.CONFIG.studio.minY,
+        maxY: App.CONFIG.studio.maxY,
+        wallThickness: App.CONFIG.studio.wallThickness,
+      };
+      this.colliders = this._buildColliders();
+    }
+
+    _buildColliders() {
+      const list = [];
+
+      // 4 corner brass oil lantern pedestals
+      const lanterns = [
+        { x: -110, y: -135, r: 28 },
+        { x: this.width + 110, y: -135, r: 28 },
+        { x: -110, y: this.height + 92, r: 28 },
+        { x: this.width + 110, y: this.height + 92, r: 28 },
+      ];
+      for (const l of lanterns) {
+        list.push({ type: "circle", x: l.x, y: l.y, r: l.r, label: "lantern" });
+      }
+
+      // 5 apothecary ink bottles
+      for (const b of this.bottles) {
+        list.push({ type: "circle", x: b.x, y: b.y, r: b.r + 2, label: "bottle" });
+      }
+
+      // Inkstone (76, -108)
+      list.push({ type: "rect", x: 12, y: -148, w: 128, h: 80, label: "inkstone" });
+
+      // Decorative brush rack (640, -148)
+      list.push({ type: "rect", x: 604, y: -160, w: 340, h: 96, label: "brushRack" });
+
+      // Brass spectroscope rail (1180, -100)
+      list.push({ type: "rect", x: 1025, y: -113, w: 310, h: 26, label: "rail" });
+
+      // Rolled spare scrolls along desk edges
+      list.push({ type: "rect", x: this.width - 410, y: this.height + 76, w: 260, h: 32, label: "scroll" });
+      list.push({ type: "rect", x: this.width - 680, y: this.height + 84, w: 220, h: 32, label: "scroll" });
+      list.push({ type: "rect", x: this.width - 435, y: -134, w: 250, h: 32, label: "scroll" });
+
+      return list;
     }
 
     _createAmbientMotes(count) {
@@ -602,6 +648,93 @@ window.CalligraphyApp = window.CalligraphyApp || {};
       ctx.arc(0, 0, 1120, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
+      ctx.restore();
+
+      // Carved dark-walnut & golden-brass studio boundary walls around the walkable room
+      this._renderStudioWalls(ctx);
+    }
+
+    _renderStudioWalls(ctx) {
+      const b = this.studioBounds;
+      const t = b.wallThickness;
+      const innerW = b.maxX - b.minX;
+      const innerH = b.maxY - b.minY;
+
+      ctx.save();
+
+      // Dark outer void surrounding the studio walls
+      ctx.fillStyle = "rgba(12, 7, 4, 0.86)";
+      // Top void
+      ctx.fillRect(b.minX - 1800, b.minY - 1800, innerW + 3600, 1800 - t);
+      // Bottom void
+      ctx.fillRect(b.minX - 1800, b.maxY + t, innerW + 3600, 1800);
+      // Left void
+      ctx.fillRect(b.minX - 1800, b.minY - t, 1800 - t, innerH + t * 2);
+      // Right void
+      ctx.fillRect(b.maxX + t, b.minY - t, 1800, innerH + t * 2);
+
+      // Inner cast shadow along the floor edges touching the studio walls
+      const shadowDepth = 28;
+      const topS = ctx.createLinearGradient(0, b.minY, 0, b.minY + shadowDepth);
+      topS.addColorStop(0, "rgba(8, 4, 2, 0.68)");
+      topS.addColorStop(1, "rgba(8, 4, 2, 0)");
+      ctx.fillStyle = topS;
+      ctx.fillRect(b.minX, b.minY, innerW, shadowDepth);
+
+      const botS = ctx.createLinearGradient(0, b.maxY, 0, b.maxY - shadowDepth);
+      botS.addColorStop(0, "rgba(8, 4, 2, 0.68)");
+      botS.addColorStop(1, "rgba(8, 4, 2, 0)");
+      ctx.fillStyle = botS;
+      ctx.fillRect(b.minX, b.maxY - shadowDepth, innerW, shadowDepth);
+
+      const leftS = ctx.createLinearGradient(b.minX, 0, b.minX + shadowDepth, 0);
+      leftS.addColorStop(0, "rgba(8, 4, 2, 0.68)");
+      leftS.addColorStop(1, "rgba(8, 4, 2, 0)");
+      ctx.fillStyle = leftS;
+      ctx.fillRect(b.minX, b.minY, shadowDepth, innerH);
+
+      const rightS = ctx.createLinearGradient(b.maxX, 0, b.maxX - shadowDepth, 0);
+      rightS.addColorStop(0, "rgba(8, 4, 2, 0.68)");
+      rightS.addColorStop(1, "rgba(8, 4, 2, 0)");
+      ctx.fillStyle = rightS;
+      ctx.fillRect(b.maxX - shadowDepth, b.minY, shadowDepth, innerH);
+
+      // Thick carved dark walnut wall molding around all four sides
+      ctx.fillStyle = "#2d1a0f";
+      ctx.fillRect(b.minX - t, b.minY - t, innerW + t * 2, t); // North
+      ctx.fillRect(b.minX - t, b.maxY, innerW + t * 2, t); // South
+      ctx.fillRect(b.minX - t, b.minY, t, innerH); // West
+      ctx.fillRect(b.maxX, b.minY, t, innerH); // East
+
+      // Inner golden brass trim rail running along the playable studio boundary
+      ctx.strokeStyle = "#d9a94e";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(b.minX, b.minY, innerW, innerH);
+
+      ctx.strokeStyle = "rgba(244, 210, 128, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(b.minX - t + 4, b.minY - t + 4, innerW + t * 2 - 8, innerH + t * 2 - 8);
+
+      // Carved brass pillar caps at the 4 studio corners
+      const pillarSize = t + 18;
+      const pillars = [
+        [b.minX - t - 4, b.minY - t - 4],
+        [b.maxX - 14, b.minY - t - 4],
+        [b.minX - t - 4, b.maxY - 14],
+        [b.maxX - 14, b.maxY - 14],
+      ];
+      for (const [px, py] of pillars) {
+        const pg = ctx.createLinearGradient(px, py, px + pillarSize, py + pillarSize);
+        pg.addColorStop(0, "#f0cf82");
+        pg.addColorStop(0.5, "#b38036");
+        pg.addColorStop(1, "#4e3214");
+        ctx.fillStyle = pg;
+        ctx.fillRect(px, py, pillarSize, pillarSize);
+        ctx.strokeStyle = "#2b180b";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(px, py, pillarSize, pillarSize);
+      }
+
       ctx.restore();
     }
 

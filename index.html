@@ -22,7 +22,7 @@
         <span class="sep">·</span>
         <span id="hud-zoom" title="Scroll zoom level">100%</span>
         <span class="sep">·</span>
-        <span id="hud-coords" title="Cursor position on scroll">0, 0</span>
+        <span id="hud-coords" title="Player position in studio">0, 0</span>
         <span class="sep">·</span>
         <span id="hud-state" class="state-pill">Live</span>
       </div>
@@ -54,11 +54,10 @@
     <aside id="help-panel" class="hud-panel hud-help hidden" aria-label="Keyboard and mouse controls">
       <div class="panel-heading">Controls</div>
       <dl class="key-list">
+        <dt>W A S D / Arrows</dt><dd>Move scholar &amp; spectroscope</dd>
         <dt>Left Drag</dt><dd>Paint calligraphy stroke</dd>
-        <dt>Right / Mid Drag</dt><dd>Pan scroll parchment</dd>
-        <dt>Wheel / Shift+Wheel</dt><dd>Pan scroll / Zoom at cursor</dd>
-        <dt>A / D or ← / →</dt><dd>Scroll horizontally</dd>
-        <dt>W / S or ↑ / ↓</dt><dd>Scroll vertically</dd>
+        <dt>Right / Mid Drag</dt><dd>Pan studio camera</dd>
+        <dt>Wheel / Shift+Wheel</dt><dd>Scroll / Zoom at cursor</dd>
         <dt>Q / E</dt><dd>Rotate nib angle</dd>
         <dt>[ / ]</dt><dd>Decrease / increase nib width</dd>
         <dt>1 – 5</dt><dd>Select ink pigment</dd>
@@ -114,6 +113,7 @@
   <script src="js/parchment.js"></script>
   <script src="js/brush.js"></script>
   <script src="js/spectroscope.js"></script>
+  <script src="js/player.js"></script>
   <script src="js/game.js"></script>
   <script src="js/main.js"></script>
 </body>
