@@ -513,12 +513,15 @@
     if (Input.wasPressed('KeyC')) clearScroll();
     if (Input.wasPressed('KeyR')) resetStudio();
 
-    // 1. Update player character movement (WASD / Arrow keys), Dash (Shift), & collisions
+    // 1. Update player character movement (WASD / Arrow keys), Dash (Shift / Space), & collisions
     const move = Input.getMoveVector();
-    if ((Input.wasPressed('ShiftLeft') || Input.wasPressed('ShiftRight')) && (move.x !== 0 || move.y !== 0)) {
+    const dashKey = Input.wasPressed('ShiftLeft') || Input.wasPressed('ShiftRight') || Input.wasPressed('Space');
+    if (dashKey && (move.x !== 0 || move.y !== 0)) {
       if (Player.triggerDash()) {
-        spawnBurst(Player.state.x, Player.state.y, 'rgba(255,224,132,ALPHA)', 14);
+        spawnBurst(Player.state.x, Player.state.y, 'rgba(255,224,132,ALPHA)', 16);
         AudioSynth.playChime(659.25);
+      } else {
+        showToast('Dash battery recharging!');
       }
     }
     let nearbySymBoost = 0;
