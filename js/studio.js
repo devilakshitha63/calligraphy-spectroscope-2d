@@ -955,6 +955,30 @@ window.StudioRenderer = (function () {
       window.InkSpills.draw(ctx);
     }
 
+    // 6b2. Luminous optical beams interconnecting the 3 spectroscope stations
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const linkPulse = 0.25 + 0.18 * Math.sin(time * 3.2);
+    const links = [
+      [STATIONS[1], STATIONS[0], 'rgba(84, 214, 255, ' + linkPulse.toFixed(3) + ')'],
+      [STATIONS[0], STATIONS[2], 'rgba(255, 214, 108, ' + linkPulse.toFixed(3) + ')'],
+      [STATIONS[1], { x: 320, y: 604 }, 'rgba(240, 108, 88, ' + (linkPulse * 0.8).toFixed(3) + ')'],
+      [STATIONS[2], { x: 960, y: 604 }, 'rgba(98, 240, 168, ' + (linkPulse * 0.8).toFixed(3) + ')']
+    ];
+    links.forEach(([a, b, col]) => {
+      if (!a || !b) return;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 3.2;
+      ctx.setLineDash([10, 6]);
+      ctx.lineDashOffset = -time * 28;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    ctx.restore();
+
     // 6c. Spectral light emitter & colored photon particle bands
     if (window.SpectralEmitter) {
       window.SpectralEmitter.draw(ctx);
