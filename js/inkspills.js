@@ -8,10 +8,10 @@ window.InkSpills = (function () {
   const { BOUNDS, PALETTE } = window.StudioConfig;
 
   const spills = [
-    { x: 420, y: 618, vx: 68, vy: 22, r: 28, phase: 0.0, warnCooldown: 0 },
-    { x: 840, y: 642, vx: -62, vy: -26, r: 30, phase: 1.8, warnCooldown: 0 },
-    { x: 148, y: 268, vx: 20, vy: 58, r: 24, phase: 3.1, warnCooldown: 0 },
-    { x: 1134, y: 292, vx: -22, vy: 54, r: 24, phase: 4.4, warnCooldown: 0 }
+    { x: 420, y: 618, vx: 68, vy: 22, r: 28, baseR: 26, maxR: 64, expandSpeed: 0.55, phase: 0.0, warnCooldown: 0 },
+    { x: 840, y: 642, vx: -62, vy: -26, r: 30, baseR: 28, maxR: 66, expandSpeed: 0.48, phase: 1.8, warnCooldown: 0 },
+    { x: 148, y: 268, vx: 20, vy: 58, r: 24, baseR: 22, maxR: 54, expandSpeed: 0.62, phase: 3.1, warnCooldown: 0 },
+    { x: 1134, y: 292, vx: -22, vy: 54, r: 24, baseR: 22, maxR: 54, expandSpeed: 0.58, phase: 4.4, warnCooldown: 0 }
   ];
 
   let time = 0;
@@ -24,6 +24,11 @@ window.InkSpills = (function () {
       const s = spills[i];
       s.phase += dt * 3.2;
       if (s.warnCooldown > 0) s.warnCooldown -= dt;
+
+      // Dynamically expand and contract to temporarily block pathways
+      const expandWave = 0.5 + 0.5 * Math.sin(time * s.expandSpeed + s.phase);
+      s.r = s.baseR + expandWave * (s.maxR - s.baseR);
+      s.blocking = s.r > s.baseR + 18;
 
       s.x += s.vx * dt;
       s.y += s.vy * dt;
@@ -122,7 +127,7 @@ window.InkSpills = (function () {
       ctx.fillStyle = `rgba(255, 138, 108, ${(0.62 + pulse * 0.35).toFixed(3)})`;
       ctx.font = '700 10px Consolas, monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('! INK', s.x, s.y + 3);
+      ctx.fillText(s.blocking ? '! BLOCKED' : '! INK', s.x, s.y + 3);
     }
     ctx.restore();
   }
