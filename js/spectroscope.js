@@ -56,29 +56,43 @@ window.MainSpectroscope = (function () {
   const PRISM_POS = { x: CHAMBER.x + 422, y: CHAMBER.y + CHAMBER.h * 0.5, r: 58 };
   const SCREEN_X = CHAMBER.x + CHAMBER.w - 22;
 
-  const COMPONENTS = ['slit', 'lens', 'prism', 'filter'];
+  const COMPONENTS = ['slit', 'lens', 'prism', 'alignment', 'filter'];
   const COMPONENT_LABELS = {
     slit: 'Entrance Slit',
     lens: 'Collimating Lens',
     prism: 'Dispersion Prism',
+    alignment: 'Beam Alignment',
     filter: 'Filter Reticle'
   };
   const MODES = ['prism', 'grating', 'harmonic'];
+
+  // Seven distinct refracted wavelength bands produced by the dispersion system
+  const DISPERSION_BANDS = [
+    { name: 'Violet', nm: 410, refract: -1.00 },
+    { name: 'Blue',   nm: 465, refract: -0.68 },
+    { name: 'Cyan',   nm: 495, refract: -0.36 },
+    { name: 'Green',  nm: 535, refract:  0.00 },
+    { name: 'Yellow', nm: 580, refract:  0.34 },
+    { name: 'Orange', nm: 615, refract:  0.68 },
+    { name: 'Red',    nm: 665, refract:  1.00 }
+  ];
 
   const state = {
     open: false,
     slitWidth: 0.34,       // 0.08 (sharp) .. 1.0 (wide bright)
     lensFocus: 0.56,       // 0.0 .. 1.0 (sweet spot ~0.58)
     prismAngle: 6,         // -42 .. +42 degrees
+    alignment: 0,          // -30 .. +30 degrees incoming beam alignment
     filterNm: 589,         // 380 .. 750 nm
     modeIndex: 0,          // 0: prism, 1: grating, 2: harmonic
     sourceIndex: 2,        // defaults to Gilded Gold ink
-    selectedComp: 2,       // default keyboard target: prism
+    selectedComp: 3,       // default keyboard target: alignment
     hoveredControl: null,
     dragging: null,
     pulseProgress: -1,     // 0..1 optical scan wave
     resonance: 0.9,
     sharpness: 0.85,
+    alignmentScore: 1.0,
     time: 0
   };
 
@@ -125,6 +139,9 @@ window.MainSpectroscope = (function () {
     const slitScore = Math.max(0.25, 1 - Math.abs(state.slitWidth - 0.24) * 0.95);
     state.sharpness = Math.max(0.08, Math.min(1, focusScore * 0.65 + slitScore * 0.35));
 
+    // Alignment accuracy of the incoming light beam into the slit -> lens -> prism axis
+    state.alignmentScore = Math.max(0, Math.min(1, 1 - Math.abs(state.alignment) / 30));
+
     // Check proximity of filter reticle to any bright emission line of the active source
     const src = getActiveSource();
     let bestLine = 0;
@@ -134,7 +151,10 @@ window.MainSpectroscope = (function () {
       if (match > bestLine) bestLine = match;
     }
     const prismAlign = Math.max(0.35, 1 - Math.abs(state.prismAngle - 6) / 68);
-    state.resonance = Math.max(0, Math.min(1, bestLine * prismAlign * (0.45 + 0.55 * state.sharpness)));
+    state.resonance = Math.max(
+      0,
+      Math.min(1, bestLine * prismAlign * (0.45 + 0.55 * state.sharpness) * (0.35 + 0.65 * state.alignmentScore))
+    );
   }
 
   function setOpen(next) {
@@ -159,6 +179,7 @@ window.MainSpectroscope = (function () {
     state.slitWidth = 0.24;
     state.lensFocus = 0.58;
     state.prismAngle = 6;
+    state.alignment = 0;
     state.filterNm = strongest.nm;
     state.pulseProgress = 0;
     computeMetrics();
@@ -184,10 +205,11 @@ window.MainSpectroscope = (function () {
       btnPulse: { x: PANEL.x + 622, y: modeY, w: 108, h: 28 },
       btnCalib: { x: PANEL.x + 738, y: modeY, w: 112, h: 28 },
       // Bottom control deck sliders
-      slit: { x: PANEL.x + 34, y: rowY + 34, w: 162, h: 22 },
-      lens: { x: PANEL.x + 218, y: rowY + 34, w: 162, h: 22 },
-      prism: { x: PANEL.x + 402, y: rowY + 34, w: 162, h: 22 },
-      filter: { x: PANEL.x + 586, y: rowY + 34, w: 162, h: 22 },
+      slit: { x: PANEL.x + 32, y: rowY + 34, w: 128, h: 22 },
+      lens: { x: PANEL.x + 178, y: rowY + 34, w: 128, h: 22 },
+      prism: { x: PANEL.x + 324, y: rowY + 34, w: 128, h: 22 },
+      alignment: { x: PANEL.x + 470, y: rowY + 34, w: 128, h: 22 },
+      filter: { x: PANEL.x + 616, y: rowY + 34, w: 128, h: 22 },
       // Ink light source pills
       sources: INKS.map((ink, i) => ({
         x: PANEL.x + 772 + (i % 2) * 102,
@@ -226,10 +248,13 @@ window.MainSpectroscope = (function () {
         state.prismAngle = -42 + Math.max(0, Math.min(1, (mx - c.prism.x) / c.prism.w)) * 84;
       }
       state.selectedComp = 2;
+    } else if (target === 'alignment') {
+      state.alignment = -30 + Math.max(0, Math.min(1, (mx - c.alignment.x) / c.alignment.w)) * 60;
+      state.selectedComp = 3;
     } else if (target === 'filter' || target === 'plate_filter') {
       const fRect = target === 'plate_filter' ? { x: PLATE.x + 18, w: PLATE.w - 36 } : c.filter;
       state.filterNm = 380 + Math.max(0, Math.min(1, (mx - fRect.x) / fRect.w)) * 370;
-      state.selectedComp = 3;
+      state.selectedComp = 4;
     }
     computeMetrics();
   }
@@ -273,6 +298,7 @@ window.MainSpectroscope = (function () {
       if (comp === 'slit') state.slitWidth = Math.max(0.08, Math.min(1, state.slitWidth + dir * dt * 0.72));
       if (comp === 'lens') state.lensFocus = Math.max(0, Math.min(1, state.lensFocus + dir * dt * 0.78));
       if (comp === 'prism') state.prismAngle = Math.max(-42, Math.min(42, state.prismAngle + dir * dt * 52));
+      if (comp === 'alignment') state.alignment = Math.max(-30, Math.min(30, state.alignment + dir * dt * 42));
       if (comp === 'filter') state.filterNm = Math.max(380, Math.min(750, state.filterNm + dir * dt * 185));
       computeMetrics();
     }
@@ -280,6 +306,9 @@ window.MainSpectroscope = (function () {
     // Direct Q / E rotation of the crystal prism
     if (Input.isDown('KeyQ')) { state.prismAngle = Math.max(-42, state.prismAngle - dt * 56); state.selectedComp = 2; computeMetrics(); }
     if (Input.isDown('KeyE')) { state.prismAngle = Math.min(42, state.prismAngle + dt * 56); state.selectedComp = 2; computeMetrics(); }
+    // Direct [ / ] adjustment of beam alignment
+    if (Input.isDown('BracketLeft')) { state.alignment = Math.max(-30, state.alignment - dt * 42); state.selectedComp = 3; computeMetrics(); }
+    if (Input.isDown('BracketRight')) { state.alignment = Math.min(30, state.alignment + dt * 42); state.selectedComp = 3; computeMetrics(); }
 
     if (Input.wasPressed('KeyM')) {
       cycleMode();
@@ -309,6 +338,7 @@ window.MainSpectroscope = (function () {
     else if (hit(m, c.slit)) state.hoveredControl = 'slit';
     else if (hit(m, c.lens)) state.hoveredControl = 'lens';
     else if (hit(m, c.prism)) state.hoveredControl = 'prism';
+    else if (hit(m, c.alignment)) state.hoveredControl = 'alignment';
     else if (hit(m, c.filter)) state.hoveredControl = 'filter';
     else if (Math.abs(m.x - SLIT_X) < 18 && m.y > CHAMBER.y + 18 && m.y < CHAMBER.y + CHAMBER.h - 18) state.hoveredControl = 'slit_chamber';
     else if (Math.abs(m.x - getLensX()) < 22 && Math.abs(m.y - LENS_RAIL.y) < 78) state.hoveredControl = 'lens_chamber';
@@ -346,7 +376,7 @@ window.MainSpectroscope = (function () {
       }
 
       // Direct interactive dragging of optical components (on rail OR slider)
-      if (['slit', 'lens', 'prism', 'filter', 'slit_chamber', 'lens_chamber', 'prism_chamber', 'plate_filter'].includes(state.hoveredControl)) {
+      if (['slit', 'lens', 'prism', 'alignment', 'filter', 'slit_chamber', 'lens_chamber', 'prism_chamber', 'plate_filter'].includes(state.hoveredControl)) {
         state.dragging = state.hoveredControl;
         applyDrag(state.dragging, m.x, m.y);
       }
@@ -407,8 +437,8 @@ window.MainSpectroscope = (function () {
     ctx.textBaseline = 'middle';
     ctx.fillText('Brass Optical Spectroscope', PANEL.x + 28, PANEL.y + 30);
     ctx.fillStyle = '#c4a472';
-    ctx.font = '10.5px Consolas, monospace';
-    ctx.fillText('DRAG OPTICS · ↑↓ SELECT · ←→ ADJUST · Q/E PRISM · SPACE PULSE', PANEL.x + 28, PANEL.y + 50);
+    ctx.font = '10px Consolas, monospace';
+    ctx.fillText('DRAG OPTICS · ↑↓ SELECT · ←→ ADJUST · [/] ALIGN · Q/E PRISM', PANEL.x + 28, PANEL.y + 50);
 
     // Top mode buttons & actions
     drawButton(ctx, c.modePrism, 'Prism', state.modeIndex === 0, state.hoveredControl === 'modePrism');
@@ -534,43 +564,56 @@ window.MainSpectroscope = (function () {
       ctx.stroke();
     }
 
-    // 4. Dispersed wavelength spectrum fan leaving the rotating prism to the screen
-    const bands = 22;
-    const modeSpread = MODES[state.modeIndex] === 'grating' ? 1.28 : MODES[state.modeIndex] === 'harmonic' ? 0.85 : 1.0;
-    const baseTiltOffset = Math.sin(prismTilt) * 95;
-    const blurSpread = Math.abs(focusDiff) * 34 + state.slitWidth * 18;
+    // 4. Dispersed individual wavelength bands leaving the rotating prism to the screen
+    const modeSpread = MODES[state.modeIndex] === 'grating' ? 1.24 : MODES[state.modeIndex] === 'harmonic' ? 0.88 : 1.0;
+    const alignOffset = state.alignment * 2.1; // vertical beam shift caused by misalignment
+    const baseTiltOffset = Math.sin(prismTilt) * 92 + alignOffset;
+    const blurSpread = Math.abs(focusDiff) * 28 + state.slitWidth * 14;
+    const alignPower = 0.35 + 0.65 * state.alignmentScore;
 
-    for (let b = 0; b < bands; b++) {
-      const u = b / (bands - 1);
-      const nm = 380 + u * 370;
+    for (let i = 0; i < DISPERSION_BANDS.length; i++) {
+      const band = DISPERSION_BANDS[i];
+      const nm = band.nm;
 
-      // Intensity weighted by active ink's spectral emission profile
-      let energy = 0.14;
+      // Intensity weighted by active ink's spectral emission profile and alignment
+      let energy = 0.24;
       for (const ln of src.lines) {
         const d = Math.abs(nm - ln.nm);
-        energy += Math.max(0, 1 - d / (24 + blurSpread)) * ln.amp * 0.72;
+        energy += Math.max(0, 1 - d / (36 + blurSpread)) * ln.amp * 0.65;
       }
-      energy = Math.min(1, energy);
+      energy = Math.min(1, energy) * alignPower;
 
-      const entryY = PRISM_POS.y + (u - 0.5) * 28;
-      const spreadY = (u - 0.5) * 195 * modeSpread + baseTiltOffset;
-      const hitY = Math.max(CHAMBER.y + 30, Math.min(CHAMBER.y + CHAMBER.h - 30, PRISM_POS.y + spreadY));
+      const entryY = PRISM_POS.y + band.refract * 16 + alignOffset * 0.35;
+      const spreadY = band.refract * 108 * modeSpread + baseTiltOffset;
+      const hitY = Math.max(CHAMBER.y + 32, Math.min(CHAMBER.y + CHAMBER.h - 32, PRISM_POS.y + spreadY));
 
-      ctx.strokeStyle = waveCSS(nm, 0.15 + energy * 0.72);
+      // Crisp refracted spectral band ribbon
+      ctx.strokeStyle = waveCSS(nm, 0.22 + energy * 0.72);
       ctx.globalAlpha = 1;
-      ctx.lineWidth = 2.6 + energy * 5.2 + (state.slitWidth * 2.5);
+      ctx.lineWidth = 4.5 + energy * 6.5 + (state.slitWidth * 3.0);
       ctx.beginPath();
       ctx.moveTo(PRISM_POS.x + 12, entryY);
       ctx.lineTo(SCREEN_X, hitY);
       ctx.stroke();
 
-      // Bright glowing dot on receiving screen strip
-      if (energy > 0.28) {
-        ctx.fillStyle = waveCSS(nm, energy * 0.9);
-        ctx.beginPath();
-        ctx.arc(SCREEN_X + 4, hitY, 3.2 + energy * 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      // Bright core ray for each wavelength band
+      ctx.strokeStyle = waveCSS(nm, Math.min(1, 0.55 + energy * 0.45));
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(PRISM_POS.x + 12, entryY);
+      ctx.lineTo(SCREEN_X, hitY);
+      ctx.stroke();
+
+      // Glowing band landing bar on the receiving screen strip
+      ctx.fillStyle = waveCSS(nm, Math.min(1, 0.45 + energy * 0.55));
+      ctx.fillRect(SCREEN_X + 1, hitY - 5, 10, 10);
+
+      // Wavelength label next to separated band
+      ctx.font = '600 9px Consolas, monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = waveCSS(nm, Math.min(1, 0.6 + energy * 0.4));
+      ctx.fillText(`${nm}nm`, SCREEN_X - 8, hitY);
     }
 
     ctx.restore();
@@ -775,21 +818,25 @@ window.MainSpectroscope = (function () {
     ctx.textAlign = 'right'; ctx.fillText('750nm', sx + sw, sy + sh + 13);
 
     // Telemetry Readouts
-    const ry = sy + sh + 34;
+    const ry = sy + sh + 30;
     ctx.textAlign = 'left';
     ctx.fillStyle = '#c8aa79';
-    ctx.font = '10.5px Consolas, monospace';
+    ctx.font = '10px Consolas, monospace';
     ctx.fillText(`FILTER`, sx, ry);
-    ctx.fillText(`SHARPNESS`, sx, ry + 22);
-    ctx.fillText(`RESONANCE`, sx, ry + 44);
+    ctx.fillText(`ALIGNMENT`, sx, ry + 18);
+    ctx.fillText(`SHARPNESS`, sx, ry + 36);
+    ctx.fillText(`RESONANCE`, sx, ry + 54);
 
     ctx.textAlign = 'right';
     ctx.fillStyle = waveCSS(state.filterNm);
     ctx.fillText(`${Math.round(state.filterNm)} nm`, sx + sw, ry);
+    const alignPct = Math.round(state.alignmentScore * 100);
+    ctx.fillStyle = state.alignmentScore > 0.8 ? '#a2f2b6' : state.alignmentScore > 0.45 ? '#ffe284' : '#f06449';
+    ctx.fillText(`${alignPct}%${state.alignmentScore > 0.85 ? ' ALIGNED' : ''}`, sx + sw, ry + 18);
     ctx.fillStyle = state.sharpness > 0.72 ? '#a2f2b6' : PALETTE.goldBright;
-    ctx.fillText(`${Math.round(state.sharpness * 100)}%`, sx + sw, ry + 22);
+    ctx.fillText(`${Math.round(state.sharpness * 100)}%`, sx + sw, ry + 36);
     ctx.fillStyle = state.resonance > 0.6 ? '#ffe284' : '#c8aa79';
-    ctx.fillText(`${Math.round(state.resonance * 100)}%${state.resonance > 0.75 ? ' ★ LOCK' : ''}`, sx + sw, ry + 44);
+    ctx.fillText(`${Math.round(state.resonance * 100)}%${state.resonance > 0.75 ? ' ★ LOCK' : ''}`, sx + sw, ry + 54);
 
     ctx.strokeStyle = 'rgba(230, 174, 76, 0.35)';
     ctx.strokeRect(sx, sy, sw, sh);
@@ -806,10 +853,11 @@ window.MainSpectroscope = (function () {
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    drawSlider(ctx, c.slit, 'Entrance Slit', `${Math.round(state.slitWidth * 100)}%`, state.slitWidth, 0);
-    drawSlider(ctx, c.lens, 'Lens Focus', `${Math.round(state.lensFocus * 100)}%`, state.lensFocus, 1);
-    drawSlider(ctx, c.prism, 'Prism Angle', `${state.prismAngle >= 0 ? '+' : ''}${Math.round(state.prismAngle)}°`, (state.prismAngle + 42) / 84, 2);
-    drawSlider(ctx, c.filter, 'Filter λ', `${Math.round(state.filterNm)} nm`, (state.filterNm - 380) / 370, 3);
+    drawSlider(ctx, c.slit, 'Slit', `${Math.round(state.slitWidth * 100)}%`, state.slitWidth, 0);
+    drawSlider(ctx, c.lens, 'Focus', `${Math.round(state.lensFocus * 100)}%`, state.lensFocus, 1);
+    drawSlider(ctx, c.prism, 'Prism', `${state.prismAngle >= 0 ? '+' : ''}${Math.round(state.prismAngle)}°`, (state.prismAngle + 42) / 84, 2);
+    drawSlider(ctx, c.alignment, 'Alignment', `${state.alignment >= 0 ? '+' : ''}${Math.round(state.alignment)}°`, (state.alignment + 30) / 60, 3);
+    drawSlider(ctx, c.filter, 'Filter λ', `${Math.round(state.filterNm)}nm`, (state.filterNm - 380) / 370, 4);
 
     // Source selector header
     ctx.fillStyle = '#c8aa79';
