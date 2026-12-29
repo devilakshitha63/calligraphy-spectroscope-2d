@@ -47,9 +47,9 @@ window.StudioPlayer = (function () {
   }
 
   function triggerDash() {
-    if (state.dashBattery < 35 || state.dashTimer > 0) return false;
-    state.dashBattery = Math.max(0, state.dashBattery - 35);
-    state.dashTimer = 0.18;
+    if (state.dashBattery < 20 || state.dashTimer > 0) return false;
+    state.dashTimer = 0.24;
+    state.dashRechargeDelay = 0.35;
     return true;
   }
 
@@ -137,8 +137,18 @@ window.StudioPlayer = (function () {
    */
   function update(dt, moveVec, nearbyBoost = 0) {
     if (state.slowTimer > 0) state.slowTimer = Math.max(0, state.slowTimer - dt);
-    if (state.dashTimer > 0) state.dashTimer = Math.max(0, state.dashTimer - dt);
-    else state.dashBattery = Math.min(100, state.dashBattery + dt * 18);
+    if (state.dashTimer > 0) {
+      state.dashTimer = Math.max(0, state.dashTimer - dt);
+      // High-speed dash drains dash battery rapidly proportional to movement speed
+      const speedRatio = Math.max(0.5, state.speed / (PLAYER.maxSpeed * 2.35));
+      state.dashBattery = Math.max(0, state.dashBattery - dt * 95 * speedRatio);
+      if (state.dashBattery <= 0) state.dashTimer = 0;
+    } else if ((state.dashRechargeDelay || 0) > 0) {
+      state.dashRechargeDelay = Math.max(0, state.dashRechargeDelay - dt);
+    } else {
+      // Gradually recharge dash battery when player stops dashing
+      state.dashBattery = Math.min(100, state.dashBattery + dt * 22);
+    }
 
     const baseLimit = state.slowTimer > 0 ? PLAYER.maxSpeed * 0.45 : PLAYER.maxSpeed;
     const speedLimit = state.dashTimer > 0 ? PLAYER.maxSpeed * 2.35 : baseLimit;
