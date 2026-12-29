@@ -77,6 +77,14 @@ window.MainSpectroscope = (function () {
     { name: 'Red',    nm: 665, refract:  1.00 }
   ];
 
+  // Elemental lock targets with dark absorption lines to match (in nm)
+  const ELEMENT_LOCKS = [
+    { name: 'Carbon (墨)', lines: [410, 535], unlocked: false },
+    { name: 'Aurum (金)',  lines: [580, 615], unlocked: false },
+    { name: 'Cinnabar (朱)', lines: [495, 665], unlocked: false },
+    { name: 'Indigo (藍)', lines: [465, 615], unlocked: false }
+  ];
+
   const state = {
     open: false,
     slitWidth: 0.34,       // 0.08 (sharp) .. 1.0 (wide bright)
@@ -93,6 +101,8 @@ window.MainSpectroscope = (function () {
     resonance: 0.9,
     sharpness: 0.85,
     alignmentScore: 1.0,
+    elementIdx: 0,         // active elemental lock target
+    lockedLines: [],       // matched absorption lines for active element
     time: 0
   };
 
@@ -170,6 +180,30 @@ window.MainSpectroscope = (function () {
   function setSourceIndex(idx) {
     state.sourceIndex = ((idx % INKS.length) + INKS.length) % INKS.length;
     computeMetrics();
+  }
+
+  function tryLockAbsorptionLine() {
+    const elem = ELEMENT_LOCKS[state.elementIdx];
+    if (!elem || elem.unlocked) return { chime: 392, toast: `${elem.name} already unlocked` };
+    if (state.alignmentScore < 0.65) {
+      return { chime: 240, toast: 'Align the spectroscope (>65%) to lock absorption lines' };
+    }
+    const tol = 18;
+    for (const nm of elem.lines) {
+      if (!state.lockedLines.includes(nm) && Math.abs(state.filterNm - nm) <= tol) {
+        state.lockedLines.push(nm);
+        state.pulseProgress = 0;
+        if (state.lockedLines.length >= elem.lines.length) {
+          elem.unlocked = true;
+          const nextIdx = (state.elementIdx + 1) % ELEMENT_LOCKS.length;
+          state.elementIdx = nextIdx;
+          state.lockedLines = [];
+          return { chime: 880, toast: `★ ${elem.name} seal unlocked! Next: ${ELEMENT_LOCKS[nextIdx].name}` };
+        }
+        return { chime: 698.46, toast: `Locked ${nm} nm absorption line for ${elem.name}` };
+      }
+    }
+    return { chime: 280, toast: `Tune Filter λ closer to target: ${elem.lines.filter((n) => !state.lockedLines.includes(n)).join(' / ')} nm` };
   }
 
   function autoCalibrate() {
@@ -315,8 +349,7 @@ window.MainSpectroscope = (function () {
       event = { chime: 523.25, toast: `Optical mode: ${MODES[state.modeIndex].toUpperCase()}` };
     }
     if (Input.wasPressed('Space')) {
-      triggerPulse();
-      event = { chime: 659.25, toast: 'Calibration light pulse emitted' };
+      event = tryLockAbsorptionLine();
     }
     if (Input.wasPressed('KeyR')) {
       autoCalibrate();
@@ -365,7 +398,7 @@ window.MainSpectroscope = (function () {
       if (hit(m, c.modePrism)) { state.modeIndex = 0; return { chime: 493.88, toast: 'Mode: Crystal Prism' }; }
       if (hit(m, c.modeGrating)) { state.modeIndex = 1; return { chime: 523.25, toast: 'Mode: Diffraction Grating' }; }
       if (hit(m, c.modeHarmonic)) { state.modeIndex = 2; return { chime: 587.33, toast: 'Mode: Harmonic Lines' }; }
-      if (hit(m, c.btnPulse)) { triggerPulse(); return { chime: 659.25, toast: 'Calibration pulse emitted' }; }
+      if (hit(m, c.btnPulse)) { return tryLockAbsorptionLine(); }
       if (hit(m, c.btnCalib)) { autoCalibrate(); return { chime: 783.99, toast: 'Optics auto-calibrated' }; }
 
       for (const s of c.sources) {
@@ -444,7 +477,7 @@ window.MainSpectroscope = (function () {
     drawButton(ctx, c.modePrism, 'Prism', state.modeIndex === 0, state.hoveredControl === 'modePrism');
     drawButton(ctx, c.modeGrating, 'Grating', state.modeIndex === 1, state.hoveredControl === 'modeGrating');
     drawButton(ctx, c.modeHarmonic, 'Harmonic', state.modeIndex === 2, state.hoveredControl === 'modeHarmonic');
-    drawButton(ctx, c.btnPulse, 'Pulse [Space]', false, state.hoveredControl === 'btnPulse', true);
+    drawButton(ctx, c.btnPulse, 'Lock [Space]', false, state.hoveredControl === 'btnPulse', true);
     drawButton(ctx, c.btnCalib, 'Calibrate [R]', false, state.hoveredControl === 'btnCalib', true);
     drawButton(ctx, c.close, '✕', false, state.hoveredControl === 'close');
 
@@ -810,6 +843,35 @@ window.MainSpectroscope = (function () {
     ctx.arc(fx, sy + 7, 4.5, 0, Math.PI * 2);
     ctx.fill();
 
+    // Draw dark absorption line indicators & elemental lock target brackets
+    const elem = ELEMENT_LOCKS[state.elementIdx];
+    if (elem) {
+      elem.lines.forEach((nm) => {
+        const lx = sx + ((nm - 380) / 370) * sw;
+        const locked = state.lockedLines.includes(nm) || elem.unlocked;
+        // Dark Fraunhofer-style absorption notch carved through the spectrum
+        ctx.fillStyle = locked ? 'rgba(120, 255, 172, 0.35)' : 'rgba(6, 4, 3, 0.88)';
+        ctx.fillRect(lx - 3, sy, 6, sh - 4);
+        ctx.strokeStyle = locked ? '#7ef5a8' : '#ffe07d';
+        ctx.lineWidth = locked ? 2 : 1.2;
+        ctx.setLineDash(locked ? [] : [3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(lx, sy);
+        ctx.lineTo(lx, sy + sh - 4);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // Target wavelength diamond marker at top
+        ctx.fillStyle = locked ? '#7ef5a8' : '#ffe07d';
+        ctx.beginPath();
+        ctx.moveTo(lx, sy - 1);
+        ctx.lineTo(lx + 4, sy + 5);
+        ctx.lineTo(lx, sy + 11);
+        ctx.lineTo(lx - 4, sy + 5);
+        ctx.closePath();
+        ctx.fill();
+      });
+    }
+
     // Scale labels
     ctx.fillStyle = 'rgba(224, 198, 148, 0.65)';
     ctx.font = '9.5px Consolas, monospace';
@@ -837,6 +899,17 @@ window.MainSpectroscope = (function () {
     ctx.fillText(`${Math.round(state.sharpness * 100)}%`, sx + sw, ry + 36);
     ctx.fillStyle = state.resonance > 0.6 ? '#ffe284' : '#c8aa79';
     ctx.fillText(`${Math.round(state.resonance * 100)}%${state.resonance > 0.75 ? ' ★ LOCK' : ''}`, sx + sw, ry + 54);
+
+    // Active elemental target lock progress
+    const curElem = ELEMENT_LOCKS[state.elementIdx];
+    const unlockedCount = ELEMENT_LOCKS.filter((e) => e.unlocked).length;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffe07d';
+    ctx.font = '600 9.5px Consolas, monospace';
+    ctx.fillText(`TARGET: ${curElem.name} (${state.lockedLines.length}/${curElem.lines.length})`, sx, ry + 74);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = unlockedCount === ELEMENT_LOCKS.length ? '#7ef5a8' : '#c8aa79';
+    ctx.fillText(`${unlockedCount}/${ELEMENT_LOCKS.length} SEALS`, sx + sw, ry + 74);
 
     ctx.strokeStyle = 'rgba(230, 174, 76, 0.35)';
     ctx.strokeRect(sx, sy, sw, sh);
