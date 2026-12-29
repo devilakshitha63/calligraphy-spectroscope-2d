@@ -91,6 +91,30 @@ window.StudioRenderer = (function () {
     drawLanternBase(ctx, 64, 456);
     drawLanternBase(ctx, 1216, 456);
 
+    // Giant vertical scroll walls framing the left & right wings of the final studio
+    [
+      { x: 18, y: 166, w: 28, h: 492 },
+      { x: WORLD.width - 46, y: 166, w: 28, h: 492 }
+    ].forEach((sw) => {
+      ctx.save();
+      ctx.fillStyle = '#4e2918';
+      roundRect(ctx, sw.x, sw.y, sw.w, sw.h, 4);
+      ctx.fill();
+      ctx.fillStyle = '#ead09e';
+      ctx.fillRect(sw.x + 5, sw.y + 18, sw.w - 10, sw.h - 36);
+      ctx.strokeStyle = PALETTE.gold;
+      ctx.lineWidth = 1.6;
+      roundRect(ctx, sw.x, sw.y, sw.w, sw.h, 4);
+      ctx.stroke();
+      // Top & bottom giant wooden scroll rollers
+      ctx.fillStyle = '#2a160b';
+      roundRect(ctx, sw.x - 4, sw.y - 6, sw.w + 8, 12, 4);
+      ctx.fill();
+      roundRect(ctx, sw.x - 4, sw.y + sw.h - 6, sw.w + 8, 12, 4);
+      ctx.fill();
+      ctx.restore();
+    });
+
     // Decorative brass corner clasps around the entire room frame
     drawRoomFrame(ctx);
 

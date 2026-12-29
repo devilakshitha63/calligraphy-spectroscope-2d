@@ -162,9 +162,11 @@ window.StudioConfig = (function () {
     { id: 'desk_main', x: 206, y: 212, w: 868, h: 336 },
     { id: 'desk_west', x: 36, y: 430, w: 118, h: 108 },
     { id: 'desk_east', x: 1126, y: 430, w: 118, h: 108 },
-    // Narrow parchment divider screens creating guided studio pathways
+    // Complex pathway parchment divider screens
     { id: 'screen_sw', x: 360, y: 598, w: 18, h: 98 },
-    { id: 'screen_se', x: 902, y: 598, w: 18, h: 98 }
+    { id: 'screen_se', x: 902, y: 598, w: 18, h: 98 },
+    { id: 'screen_nw', x: 224, y: 162, w: 18, h: 72 },
+    { id: 'screen_ne', x: 1038, y: 162, w: 18, h: 72 }
   ];
 
   // Multiple interactive spectroscope stations placed around the studio
@@ -174,15 +176,17 @@ window.StudioConfig = (function () {
     { id: 'station_east',  label: 'East Dispersion Station', x: 1118, y: 360, r: 22 }
   ];
 
-  // Floor & wall glowing ancient calligraphic symbols
+  // Floor & wall glowing ancient calligraphic symbols (including all 6 elemental seals)
   const SYMBOLS = [
     { x: 168, y: 314, glyph: '墨', size: 34, phase: 0.0, ring: true },
-    { x: 1112, y: 314, glyph: '光', size: 34, phase: 1.4, ring: true },
-    { x: 320, y: 604, glyph: '韻', size: 30, phase: 2.3, ring: true },
+    { x: 1112, y: 314, glyph: '金', size: 34, phase: 1.4, ring: true },
+    { x: 320, y: 604, glyph: '朱', size: 30, phase: 2.3, ring: true },
     { x: 640, y: 628, glyph: '道', size: 42, phase: 0.7, ring: true },
-    { x: 960, y: 604, glyph: '華', size: 30, phase: 3.1, ring: true },
+    { x: 960, y: 604, glyph: '藍', size: 30, phase: 3.1, ring: true },
+    { x: 470, y: 618, glyph: '翠', size: 28, phase: 1.1, ring: true },
+    { x: 810, y: 618, glyph: '琥', size: 28, phase: 2.6, ring: true },
     { x: 400, y: 92, glyph: '風', size: 22, phase: 1.9, ring: false },
-    { x: 880, y: 92, glyph: '金', size: 22, phase: 4.1, ring: false },
+    { x: 880, y: 92, glyph: '光', size: 22, phase: 4.1, ring: false },
     { x: 172, y: 122, glyph: '書', size: 32, phase: 2.8, ring: false },
     { x: 1108, y: 122, glyph: '心', size: 32, phase: 0.4, ring: false }
   ];
