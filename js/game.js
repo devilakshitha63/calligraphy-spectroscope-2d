@@ -42,6 +42,8 @@ window.CalligraphyApp = window.CalligraphyApp || {};
 
       // Timing & FPS readout
       this.lastFrameTime = 0;
+      this.elapsedTime = 0;
+      this.lastDt = 0.016;
       this.fpsAccum = 0;
       this.fpsFrames = 0;
       this.currentFps = 60;
@@ -70,6 +72,13 @@ window.CalligraphyApp = window.CalligraphyApp || {};
       this.input = new App.InputManager(this.canvas, {
         onStrokeStart: (sx, sy, p, pt) => {
           const w = this.screenToWorld(sx, sy);
+          // Allow clicking directly on any desk ink bottle to dip/select that ink
+          for (const b of this.parchment.bottles) {
+            if (Math.hypot(w.x - b.x, w.y - b.y) <= b.r + 8) {
+              this.selectInk(b.inkIdx);
+              return;
+            }
+          }
           this.brush.beginStroke(w.x, w.y, p, pt);
         },
         onStrokeMove: (sx, sy, p, pt) => {
@@ -148,7 +157,7 @@ window.CalligraphyApp = window.CalligraphyApp || {};
     }
 
     _clampCameraTarget() {
-      const over = App.CONFIG.camera.maxPanOverscroll;
+      const over = 540;
       this.camera.targetX = App.clamp(
         this.camera.targetX,
         -over,
@@ -162,16 +171,19 @@ window.CalligraphyApp = window.CalligraphyApp || {};
     }
 
     resetView(instant) {
+      // Frame the carved wooden desk, ink bottles, brushes, glowing floor symbols & scroll
       const fitZoom = App.clamp(
-        Math.min((this.viewHeight - 190) / this.parchment.height, 1.05),
+        Math.min((this.viewHeight - 160) / (this.parchment.height + 420), 0.88),
         App.CONFIG.camera.minZoom,
-        1.15
+        0.92
       );
       this.camera.targetZoom = fitZoom;
-      // Frame the left half of the scroll with the sample calligraphy study visible
       const visibleWorldW = this.viewWidth / fitZoom;
-      this.camera.targetX = Math.min(this.parchment.width * 0.5, Math.max(visibleWorldW * 0.5 - 80, 480));
-      this.camera.targetY = this.parchment.height * 0.5;
+      this.camera.targetX = Math.min(
+        this.parchment.width * 0.5,
+        Math.max(visibleWorldW * 0.5 - 360, 420)
+      );
+      this.camera.targetY = this.parchment.height * 0.5 - 18;
 
       if (instant) {
         this.camera.x = this.camera.targetX;
@@ -318,26 +330,39 @@ window.CalligraphyApp = window.CalligraphyApp || {};
       const ctx = this.ctx;
       ctx.clearRect(0, 0, this.viewWidth, this.viewHeight);
 
-      // 1. Studio walnut desk backdrop & lamp vignette
-      this.parchment.renderDeskBackdrop(
-        ctx,
-        this.viewWidth,
-        this.viewHeight,
-        this.camera.x,
-        this.camera.y,
-        this.camera.zoom
-      );
-
-      // 2. World-space parchment scroll, desk props, ink strokes, and spectroscope slit
+      // 1. World-space ancient parchment floor, carved desk, ink bottles, brushes,
+      //    glowing symbols, scroll, lanterns, ambient motes, and spectroscope slit
       ctx.save();
       ctx.translate(this.viewWidth * 0.5, this.viewHeight * 0.5);
       ctx.scale(this.camera.zoom, this.camera.zoom);
       ctx.translate(-this.camera.x, -this.camera.y);
 
-      this.parchment.renderScrollWorld(ctx, { showGuides: this.showGuides });
+      this.parchment.renderFloorWorld(
+        ctx,
+        this.viewWidth,
+        this.viewHeight,
+        this.camera.x,
+        this.camera.y,
+        this.camera.zoom,
+        this.elapsedTime
+      );
+      this.parchment.renderScrollWorld(ctx, {
+        showGuides: this.showGuides,
+        time: this.elapsedTime,
+        activeInkIndex: this.brush.inkIndex,
+      });
       this.spectroscope.renderBeamOverlay(ctx);
+      this.parchment.renderAmbientMotes(ctx, this.elapsedTime, this.lastDt);
 
       ctx.restore();
+
+      // 2. Warm flickering candlelit studio atmosphere vignette
+      this.parchment.renderStudioLightingOverlay(
+        ctx,
+        this.viewWidth,
+        this.viewHeight,
+        this.elapsedTime
+      );
 
       // 3. Screen-space live oriented calligraphy nib preview reticle
       this.brush.renderCursorReticle(
@@ -353,6 +378,8 @@ window.CalligraphyApp = window.CalligraphyApp || {};
       const rawDt = (now - this.lastFrameTime) / 1000;
       this.lastFrameTime = now;
       const dt = Math.min(rawDt, 0.05); // clamp dt for tab-switch stability
+      this.lastDt = dt;
+      this.elapsedTime += dt;
 
       // FPS counter averaged over ~0.35s
       this.fpsAccum += rawDt;
