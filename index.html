@@ -19,6 +19,8 @@
       </div>
 
       <div class="hud-readouts" aria-live="polite">
+        <span class="pill" id="hudLevel">LVL 1</span>
+        <span class="pill mono accent" id="hudScore">SCORE 0</span>
         <span class="pill" id="hudInk"><span class="dot"></span>Obsidian Ink</span>
         <span class="pill" id="hudBrush">Master Sable</span>
         <span class="pill mono" id="hudTimer" title="Countdown Timer">02:00</span>
@@ -44,6 +46,31 @@
     <!-- Full-Viewport Scaled 2D Studio Stage -->
     <main class="canvas-frame" id="canvasFrame">
       <canvas id="studioCanvas" width="1280" height="720" aria-label="Ancient 2D Calligraphy Studio"></canvas>
+
+      <!-- Main Menu & Level Selection Overlay -->
+      <div id="menuOverlay" class="menu-overlay" role="dialog" aria-label="Main Menu">
+        <div class="menu-card">
+          <div class="menu-seal">書</div>
+          <h2>Calligraphy Spectroscope</h2>
+          <p class="menu-sub">Align light bands · Match absorption sequences · Avoid moving ink spills</p>
+          <div class="level-grid">
+            <button class="lvl-btn" data-level="1">
+              <strong>Level 1</strong>
+              <span>Scroll Studio · 180s</span>
+            </button>
+            <button class="lvl-btn" data-level="2">
+              <strong>Level 2</strong>
+              <span>Ink Sanctum · 120s</span>
+            </button>
+            <button class="lvl-btn" data-level="3">
+              <strong>Level 3</strong>
+              <span>Grand Convergence · 90s</span>
+            </button>
+          </div>
+          <button id="btnPlay" class="ctrl-btn gold menu-play">Play Game</button>
+        </div>
+      </div>
+
       <div id="hudToast" class="toast" role="status" aria-live="polite"></div>
     </main>
 

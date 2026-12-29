@@ -28,7 +28,11 @@
   const hudBrush = document.getElementById('hudBrush');
   const hudHealth = document.getElementById('hudHealth');
   const hudTimer = document.getElementById('hudTimer');
+  const hudLevel = document.getElementById('hudLevel');
+  const hudScore = document.getElementById('hudScore');
   const hudSpecBat = document.getElementById('hudSpecBat');
+  const menuOverlay = document.getElementById('menuOverlay');
+  const btnPlay = document.getElementById('btnPlay');
   const hudDashBat = document.getElementById('hudDashBat');
   const hudFps = document.getElementById('hudFps');
   const hudToast = document.getElementById('hudToast');
@@ -57,6 +61,8 @@
     symbolBoost: 0,
     specBattery: 100,
     timeLeft: 120,
+    level: 1,
+    score: 0,
     victory: false,
 
     cursor: {
@@ -153,6 +159,12 @@
     });
     btnClear.addEventListener('click', clearScroll);
     btnReset.addEventListener('click', resetStudio);
+    if (btnPlay) {
+      btnPlay.addEventListener('click', () => startLevel(1));
+    }
+    document.querySelectorAll('.lvl-btn').forEach((btn) => {
+      btn.addEventListener('click', () => startLevel(Number(btn.dataset.level) || 1));
+    });
     if (btnSpectro) {
       btnSpectro.addEventListener('click', () => {
         const open = Spectro.toggle();
@@ -181,9 +193,26 @@
     toastTimeout = setTimeout(() => hudToast.classList.remove('show'), 2500);
   }
 
+  function startLevel(num) {
+    state.level = Math.max(1, Math.min(3, num));
+    state.timeLeft = state.level === 1 ? 180 : state.level === 2 ? 120 : 90;
+    state.specBattery = 100;
+    state.victory = false;
+    state.paused = false;
+    Player.reset();
+    if (menuOverlay) menuOverlay.classList.add('hidden');
+    btnPause.classList.remove('active');
+    btnPause.textContent = 'Pause';
+    updateHUD();
+    AudioSynth.playChime(523.25 + state.level * 65);
+    showToast(`Level ${state.level} started — Unlock all 6 elemental seals!`);
+  }
+
   function updateHUD() {
     const ink = INKS[state.selectedInkIndex];
     const brush = BRUSHES[state.selectedBrushIndex];
+    if (hudLevel) hudLevel.textContent = `LVL ${state.level}`;
+    if (hudScore) hudScore.textContent = `SCORE ${state.score}`;
     if (hudInk) {
       hudInk.innerHTML = `<span class="dot" style="background:${ink.color}"></span>${ink.name}`;
     }
@@ -511,13 +540,24 @@
         // Extra energy cost for advanced spectroscope operations (locking/calibrating)
         if (ev.toast && (ev.toast.includes('Locked') || ev.toast.includes('auto-calibrated') || ev.toast.includes('pulse'))) {
           state.specBattery = Math.max(0, state.specBattery - 8);
+          if (ev.toast.includes('Locked')) state.score += 250;
+          updateHUD();
         }
         if (ev.allUnlocked) {
           state.symbolBoost = 2.0;
-          state.victory = true;
+          state.score += 500 + Math.round(state.timeLeft * 10);
+          if (state.level < 3) {
+            state.level++;
+            state.timeLeft = state.level === 2 ? 120 : 90;
+            state.specBattery = 100;
+            showToast(`★ LEVEL COMPLETE! Advancing to Level ${state.level} — Score: ${state.score}`);
+          } else {
+            state.victory = true;
+            showToast(`★ GRAND VICTORY! All 3 levels cleared — Final Score: ${state.score}! Press R to replay!`);
+          }
           spawnBurst(WORLD.centerX, WORLD.centerY, 'rgba(126,245,168,ALPHA)', 48);
           spawnBurst(WORLD.centerX, WORLD.centerY, 'rgba(255,224,132,ALPHA)', 48);
-          showToast('★ LEVEL 2 VICTORY! All 6 Elemental Seals Unlocked — Press R to play again!');
+          updateHUD();
         }
         if (ev.chime) AudioSynth.playChime(ev.chime);
         if (ev.toast && !ev.allUnlocked) showToast(ev.toast);
