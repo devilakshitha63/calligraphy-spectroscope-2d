@@ -436,9 +436,16 @@
       return;
     }
 
-    // Spectroscope battery drains gently while open, recharges while closed
+    // Spectroscope battery drains faster while open (4.2%/s) and recharges while closed
     if (Spectro.isOpen()) {
-      state.specBattery = Math.max(0, state.specBattery - dt * 2.5);
+      state.specBattery = Math.max(0, state.specBattery - dt * 4.2);
+      if (state.specBattery <= 25 && state.specBattery > 0 && Math.floor(state.time * 2) % 6 === 0 && !state.lowSpecWarned) {
+        state.lowSpecWarned = true;
+        AudioSynth.playChime(260);
+        showToast('⚠ LOW SPEC BATTERY! Close bench (O) to recharge.');
+      } else if (state.specBattery > 30) {
+        state.lowSpecWarned = false;
+      }
       if (state.specBattery <= 0) {
         Spectro.close();
         if (btnSpectro) btnSpectro.classList.remove('active');
@@ -463,6 +470,10 @@
         if (ev.sourceChanged !== undefined) {
           state.selectedInkIndex = ev.sourceChanged;
           updateHUD();
+        }
+        // Extra energy cost for advanced spectroscope operations (locking/calibrating)
+        if (ev.toast && (ev.toast.includes('Locked') || ev.toast.includes('auto-calibrated') || ev.toast.includes('pulse'))) {
+          state.specBattery = Math.max(0, state.specBattery - 8);
         }
         if (ev.allUnlocked) {
           state.symbolBoost = 2.0;
