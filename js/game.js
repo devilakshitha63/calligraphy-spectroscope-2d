@@ -441,6 +441,11 @@
     state.time += dt;
     state.symbolBoost = Math.max(0, state.symbolBoost - dt * 0.55);
     Emitter.update(dt);
+    if (window.InkSpills && window.InkSpills.update(dt, Player.state)) {
+      spawnBurst(Player.state.x, Player.state.y, 'rgba(220,76,58,ALPHA)', 16);
+      AudioSynth.playChime(220);
+      showToast('⚠ Watch out for moving blotting ink spills!');
+    }
 
     // Cycle spectral light emitter wavelength band (V) or toggle power (Shift+V)
     if (Input.wasPressed('KeyV')) {

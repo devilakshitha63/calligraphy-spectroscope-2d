@@ -926,7 +926,12 @@ window.StudioRenderer = (function () {
       drawPropHighlight(ctx, state.hoveredProp, time);
     }
 
-    // 6b. Spectral light emitter & colored photon particle bands
+    // 6b. Moving blotting ink spills with pulsing warning ripples
+    if (window.InkSpills) {
+      window.InkSpills.draw(ctx);
+    }
+
+    // 6c. Spectral light emitter & colored photon particle bands
     if (window.SpectralEmitter) {
       window.SpectralEmitter.draw(ctx);
     }
