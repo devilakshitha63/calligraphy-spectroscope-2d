@@ -21,6 +21,9 @@ window.StudioPlayer = (function () {
     moving: false,
     bumpFlash: 0,           // subtle golden pulse when brushing a studio wall/desk
     scanPulse: 0,           // brightens when carrying spectroscope near glowing symbols
+    health: 100,            // survival health (0..100)
+    maxHealth: 100,
+    slowTimer: 0,           // >0 slows movement after blotting ink spill contact
     lastStepAt: 0
   };
 
@@ -35,6 +38,8 @@ window.StudioPlayer = (function () {
     state.moving = false;
     state.bumpFlash = 0;
     state.scanPulse = 0;
+    state.health = state.maxHealth;
+    state.slowTimer = 0;
   }
 
   /**
@@ -120,15 +125,17 @@ window.StudioPlayer = (function () {
    * Update movement physics, animations, facing direction, and collisions.
    */
   function update(dt, moveVec, nearbyBoost = 0) {
+    if (state.slowTimer > 0) state.slowTimer = Math.max(0, state.slowTimer - dt);
+    const speedLimit = state.slowTimer > 0 ? PLAYER.maxSpeed * 0.45 : PLAYER.maxSpeed;
     const hasInput = Math.abs(moveVec.x) > 0.01 || Math.abs(moveVec.y) > 0.01;
 
     if (hasInput) {
       state.vx += moveVec.x * PLAYER.accel * dt;
       state.vy += moveVec.y * PLAYER.accel * dt;
       const spd = Math.hypot(state.vx, state.vy);
-      if (spd > PLAYER.maxSpeed) {
-        state.vx = (state.vx / spd) * PLAYER.maxSpeed;
-        state.vy = (state.vy / spd) * PLAYER.maxSpeed;
+      if (spd > speedLimit) {
+        state.vx = (state.vx / spd) * speedLimit;
+        state.vy = (state.vy / spd) * speedLimit;
       }
 
       // Smoothly turn toward input direction

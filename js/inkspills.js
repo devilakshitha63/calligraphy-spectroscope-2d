@@ -45,18 +45,21 @@ window.InkSpills = (function () {
         const dx = playerState.x - s.x;
         const dy = playerState.y - s.y;
         const dist = Math.hypot(dx, dy);
-        if (dist < s.r + playerState.radius - 4) {
+        if (dist < s.r + playerState.radius - 2) {
+          // Slow the player down while in contact with blotting ink
+          playerState.slowTimer = Math.max(playerState.slowTimer || 0, 1.4);
           // Gently push player out of the blotting puddle
           if (dist > 0.01) {
             const nx = dx / dist;
             const ny = dy / dist;
             playerState.x = s.x + nx * (s.r + playerState.radius);
             playerState.y = s.y + ny * (s.r + playerState.radius);
-            playerState.vx = nx * 165;
-            playerState.vy = ny * 165;
+            playerState.vx = nx * 115;
+            playerState.vy = ny * 115;
           }
           if (s.warnCooldown <= 0) {
-            s.warnCooldown = 1.1;
+            s.warnCooldown = 1.0;
+            playerState.health = Math.max(0, (playerState.health ?? 100) - 15);
             playerHit = true;
           }
         }

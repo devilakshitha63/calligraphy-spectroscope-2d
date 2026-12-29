@@ -26,6 +26,7 @@
   const hudStatus = document.getElementById('hudStatus');
   const hudInk = document.getElementById('hudInk');
   const hudBrush = document.getElementById('hudBrush');
+  const hudHealth = document.getElementById('hudHealth');
   const hudFps = document.getElementById('hudFps');
   const hudToast = document.getElementById('hudToast');
   const btnPause = document.getElementById('btnPause');
@@ -185,6 +186,11 @@
     }
     if (hudStatus) {
       hudStatus.textContent = state.paused ? 'PAUSED' : `${WORLD.width}×${WORLD.height}`;
+    }
+    if (hudHealth) {
+      const hp = Math.round(Player.state.health ?? 100);
+      hudHealth.textContent = `HP ${hp}%`;
+      hudHealth.style.color = hp <= 30 ? '#ff8b78' : hp <= 60 ? '#ffe07d' : '#a8f0bc';
     }
     if (hudFps) {
       hudFps.textContent = `${state.fps} FPS`;
@@ -442,9 +448,17 @@
     state.symbolBoost = Math.max(0, state.symbolBoost - dt * 0.55);
     Emitter.update(dt);
     if (window.InkSpills && window.InkSpills.update(dt, Player.state)) {
-      spawnBurst(Player.state.x, Player.state.y, 'rgba(220,76,58,ALPHA)', 16);
-      AudioSynth.playChime(220);
-      showToast('⚠ Watch out for moving blotting ink spills!');
+      spawnBurst(Player.state.x, Player.state.y, 'rgba(220,76,58,ALPHA)', 18);
+      AudioSynth.playChime(Player.state.health <= 0 ? 180 : 240);
+      updateHUD();
+      if (Player.state.health <= 0) {
+        state.paused = true;
+        btnPause.classList.add('active');
+        btnPause.textContent = 'Resume';
+        showToast('Ink overwhelmed you! Press R to restart the studio.');
+      } else {
+        showToast(`⚠ Ink spill! Slowed & -15 HP (${Math.round(Player.state.health)}% left)`);
+      }
     }
 
     // Cycle spectral light emitter wavelength band (V) or toggle power (Shift+V)
