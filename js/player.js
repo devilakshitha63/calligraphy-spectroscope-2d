@@ -23,6 +23,8 @@ window.StudioPlayer = (function () {
     scanPulse: 0,           // brightens when carrying spectroscope near glowing symbols
     health: 100,            // survival health (0..100)
     maxHealth: 100,
+    dashBattery: 100,       // player dash energy (0..100)
+    dashTimer: 0,           // active dash burst timer
     slowTimer: 0,           // >0 slows movement after blotting ink spill contact
     lastStepAt: 0
   };
@@ -39,7 +41,16 @@ window.StudioPlayer = (function () {
     state.bumpFlash = 0;
     state.scanPulse = 0;
     state.health = state.maxHealth;
+    state.dashBattery = 100;
+    state.dashTimer = 0;
     state.slowTimer = 0;
+  }
+
+  function triggerDash() {
+    if (state.dashBattery < 35 || state.dashTimer > 0) return false;
+    state.dashBattery = Math.max(0, state.dashBattery - 35);
+    state.dashTimer = 0.18;
+    return true;
   }
 
   /**
@@ -126,7 +137,11 @@ window.StudioPlayer = (function () {
    */
   function update(dt, moveVec, nearbyBoost = 0) {
     if (state.slowTimer > 0) state.slowTimer = Math.max(0, state.slowTimer - dt);
-    const speedLimit = state.slowTimer > 0 ? PLAYER.maxSpeed * 0.45 : PLAYER.maxSpeed;
+    if (state.dashTimer > 0) state.dashTimer = Math.max(0, state.dashTimer - dt);
+    else state.dashBattery = Math.min(100, state.dashBattery + dt * 18);
+
+    const baseLimit = state.slowTimer > 0 ? PLAYER.maxSpeed * 0.45 : PLAYER.maxSpeed;
+    const speedLimit = state.dashTimer > 0 ? PLAYER.maxSpeed * 2.35 : baseLimit;
     const hasInput = Math.abs(moveVec.x) > 0.01 || Math.abs(moveVec.y) > 0.01;
 
     if (hasInput) {
@@ -392,6 +407,7 @@ window.StudioPlayer = (function () {
   return {
     state,
     reset,
+    triggerDash,
     update,
     draw,
     getInteractPoint

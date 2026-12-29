@@ -27,6 +27,8 @@
   const hudInk = document.getElementById('hudInk');
   const hudBrush = document.getElementById('hudBrush');
   const hudHealth = document.getElementById('hudHealth');
+  const hudSpecBat = document.getElementById('hudSpecBat');
+  const hudDashBat = document.getElementById('hudDashBat');
   const hudFps = document.getElementById('hudFps');
   const hudToast = document.getElementById('hudToast');
   const btnPause = document.getElementById('btnPause');
@@ -52,6 +54,7 @@
     lanternsLit: true,
     showGuides: false,
     symbolBoost: 0,
+    specBattery: 100,
 
     cursor: {
       x: WORLD.centerX,
@@ -191,6 +194,16 @@
       const hp = Math.round(Player.state.health ?? 100);
       hudHealth.textContent = `HP ${hp}%`;
       hudHealth.style.color = hp <= 30 ? '#ff8b78' : hp <= 60 ? '#ffe07d' : '#a8f0bc';
+    }
+    if (hudSpecBat) {
+      const sb = Math.round(state.specBattery);
+      hudSpecBat.textContent = `SPEC ${sb}%`;
+      hudSpecBat.style.color = sb <= 25 ? '#ff8b78' : '#7fd8ff';
+    }
+    if (hudDashBat) {
+      const db = Math.round(Player.state.dashBattery ?? 100);
+      hudDashBat.textContent = `DASH ${db}%`;
+      hudDashBat.style.color = db < 35 ? '#ff8b78' : '#ffe07d';
     }
     if (hudFps) {
       hudFps.textContent = `${state.fps} FPS`;
@@ -422,6 +435,13 @@
       return;
     }
 
+    // Spectroscope battery drains gently while open, recharges while closed
+    if (Spectro.isOpen()) {
+      state.specBattery = Math.max(0, state.specBattery - dt * 2.5);
+    } else {
+      state.specBattery = Math.min(100, state.specBattery + dt * 6.5);
+    }
+
     // While the main spectroscope bench is open, route keyboard & mouse to it
     if (Spectro.isOpen()) {
       const ev = Spectro.update(dt, Input);
@@ -493,8 +513,14 @@
     if (Input.wasPressed('KeyC')) clearScroll();
     if (Input.wasPressed('KeyR')) resetStudio();
 
-    // 1. Update player character movement (WASD / Arrow keys) & studio collisions
+    // 1. Update player character movement (WASD / Arrow keys), Dash (Shift), & collisions
     const move = Input.getMoveVector();
+    if ((Input.wasPressed('ShiftLeft') || Input.wasPressed('ShiftRight')) && (move.x !== 0 || move.y !== 0)) {
+      if (Player.triggerDash()) {
+        spawnBurst(Player.state.x, Player.state.y, 'rgba(255,224,132,ALPHA)', 14);
+        AudioSynth.playChime(659.25);
+      }
+    }
     let nearbySymBoost = 0;
     const scanPt = Player.getInteractPoint();
     for (let i = 0; i < SYMBOLS.length; i++) {
@@ -769,7 +795,7 @@
       state.fps = Math.round(state.fpsFrames / state.fpsTimer);
       state.fpsFrames = 0;
       state.fpsTimer = 0;
-      if (hudFps) hudFps.textContent = `${state.fps} FPS`;
+      updateHUD();
     }
 
     update(dt);
