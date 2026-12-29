@@ -127,16 +127,41 @@ window.StudioConfig = (function () {
       id: 'desk_west',
       label: 'Scholar Side Desk',
       hint: 'Inscribe a golden flourish sample',
-      x: 64, y: 454, w: 196, h: 122,
+      x: 36, y: 430, w: 118, h: 108,
       type: 'sample_flourish'
     },
     {
       id: 'desk_east',
       label: 'Archivist Side Desk',
       hint: 'Toggle studio lantern glow',
-      x: 1020, y: 454, w: 196, h: 122,
+      x: 1126, y: 430, w: 118, h: 108,
       type: 'lantern_toggle'
     }
+  ];
+
+  // Player character constants
+  const PLAYER = {
+    startX: 640,
+    startY: 626,
+    radius: 18,
+    maxSpeed: 235,
+    accel: 1500,
+    friction: 1180,
+    interactRange: 116
+  };
+
+  // Studio boundary walls & solid furniture colliders (circle-vs-AABB)
+  const BOUNDS = {
+    left: 28,
+    right: 1252,
+    top: 158,    // base of timber back wall
+    bottom: 698
+  };
+
+  const COLLIDERS = [
+    { id: 'desk_main', x: 206, y: 212, w: 868, h: 336 },
+    { id: 'desk_west', x: 36, y: 430, w: 118, h: 108 },
+    { id: 'desk_east', x: 1126, y: 430, w: 118, h: 108 }
   ];
 
   // Floor & wall glowing ancient calligraphic symbols
@@ -159,6 +184,9 @@ window.StudioConfig = (function () {
     BRUSHES,
     SCROLL_PAD,
     PROPS,
+    PLAYER,
+    BOUNDS,
+    COLLIDERS,
     SYMBOLS
   };
 })();

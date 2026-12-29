@@ -5,7 +5,7 @@
  * symbols, ornate decorative brushes, and warm golden lantern atmosphere.
  */
 window.StudioRenderer = (function () {
-  const { WORLD, PALETTE, INKS, SCROLL_PAD, SYMBOLS, PROPS } = window.StudioConfig;
+  const { WORLD, PALETTE, INKS, SCROLL_PAD, SYMBOLS, PROPS, BOUNDS, COLLIDERS } = window.StudioConfig;
 
   let staticCanvas = null;
   let staticCtx = null;
@@ -56,13 +56,13 @@ window.StudioRenderer = (function () {
     drawWallHangingScroll(ctx, 1048, 46, 120, 174, 'right');
     drawBrushRack(ctx, 518, 96, 244, 102);
 
-    // Side wooden study desks
-    drawSideDesk(ctx, 64, 454, 196, 122, 'west', rng);
-    drawSideDesk(ctx, 1020, 454, 196, 122, 'east', rng);
+    // Side wooden study desks (pulled outward for smooth 360-degree walkable corridors)
+    drawSideDesk(ctx, 36, 430, 118, 108, 'west', rng);
+    drawSideDesk(ctx, 1126, 430, 118, 108, 'east', rng);
 
     // Rolled scrolls resting on the parchment floor corners
-    drawRolledScroll(ctx, 152, 622, 108, 22, -0.14);
-    drawRolledScroll(ctx, 1126, 626, 112, 22, 0.16);
+    drawRolledScroll(ctx, 146, 636, 108, 22, -0.14);
+    drawRolledScroll(ctx, 1134, 638, 112, 22, 0.16);
     drawRolledScroll(ctx, 290, 194, 78, 17, 0.08);
     drawRolledScroll(ctx, 922, 198, 78, 17, -0.09);
 
@@ -88,8 +88,8 @@ window.StudioRenderer = (function () {
     // Four wall & desk brass oil lanterns
     drawLanternBase(ctx, 338, 108);
     drawLanternBase(ctx, 942, 108);
-    drawLanternBase(ctx, 88, 480);
-    drawLanternBase(ctx, 1192, 480);
+    drawLanternBase(ctx, 64, 456);
+    drawLanternBase(ctx, 1216, 456);
 
     // Decorative brass corner clasps around the entire room frame
     drawRoomFrame(ctx);
@@ -372,50 +372,49 @@ window.StudioRenderer = (function () {
     }
 
     if (side === 'west') {
-      // Open ancient calligraphy book / folio
+      // Compact open ancient calligraphy folio
       ctx.fillStyle = '#e8cda0';
-      roundRect(ctx, x + 56, y + 26, 114, 72, 4);
+      roundRect(ctx, x + 22, y + 44, 80, 50, 3);
       ctx.fill();
       ctx.strokeStyle = '#6f421f';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.8;
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(x + 113, y + 26);
-      ctx.lineTo(x + 113, y + 98);
+      ctx.moveTo(x + 62, y + 44);
+      ctx.lineTo(x + 62, y + 94);
       ctx.stroke();
       // Tiny ink script lines
       ctx.strokeStyle = 'rgba(30, 18, 10, 0.55)';
-      ctx.lineWidth = 1.4;
-      for (let i = 0; i < 5; i++) {
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 4; i++) {
         ctx.beginPath();
-        ctx.moveTo(x + 68, y + 40 + i * 10);
-        ctx.lineTo(x + 102, y + 40 + i * 10);
-        ctx.moveTo(x + 124, y + 40 + i * 10);
-        ctx.lineTo(x + 156, y + 40 + i * 10);
+        ctx.moveTo(x + 30, y + 54 + i * 9);
+        ctx.lineTo(x + 54, y + 54 + i * 9);
+        ctx.moveTo(x + 70, y + 54 + i * 9);
+        ctx.lineTo(x + 94, y + 54 + i * 9);
         ctx.stroke();
       }
       // Red wax seal stamp
       ctx.fillStyle = PALETTE.crimsonSeal;
       ctx.beginPath();
-      ctx.arc(x + 146, y + 84, 7, 0, Math.PI * 2);
+      ctx.arc(x + 86, y + 82, 5.5, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // Brass compass & rolled parchment scroll bundle
-      drawRolledScroll(ctx, x + 78, y + 44, 96, 18, -0.1);
-      drawRolledScroll(ctx, x + 84, y + 66, 92, 18, 0.08);
-      // Antique wax seal & brass inkwell
+      // Compact rolled scroll bundle & brass inkwell
+      drawRolledScroll(ctx, x + 52, y + 54, 72, 15, -0.1);
+      drawRolledScroll(ctx, x + 56, y + 74, 68, 15, 0.08);
       ctx.fillStyle = PALETTE.goldDeep;
       ctx.beginPath();
-      ctx.arc(x + 148, y + 94, 15, 0, Math.PI * 2);
+      ctx.arc(x + 92, y + 90, 11, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#1d120a';
       ctx.beginPath();
-      ctx.arc(x + 148, y + 94, 10, 0, Math.PI * 2);
+      ctx.arc(x + 92, y + 90, 7, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = PALETTE.goldBright;
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.arc(x + 148, y + 94, 13, 0, Math.PI * 2);
+      ctx.arc(x + 92, y + 90, 9.5, 0, Math.PI * 2);
       ctx.stroke();
     }
 
@@ -881,6 +880,12 @@ window.StudioRenderer = (function () {
       drawPropHighlight(ctx, state.hoveredProp, time);
     }
 
+    // 6b. Player character carrying small antique brass spectroscope
+    if (window.StudioPlayer) {
+      const activeInk = INKS[state.selectedInkIndex] || INKS[0];
+      window.StudioPlayer.draw(ctx, time, activeInk.color);
+    }
+
     // 7. Ambient golden lantern pools & candlelight flicker
     if (state.lanternsLit) {
       drawLanternAtmosphere(ctx, time);
@@ -1049,8 +1054,8 @@ window.StudioRenderer = (function () {
     const lights = [
       [338, 108, 220, 0.16],
       [942, 108, 220, 0.16],
-      [88, 480, 190, 0.14],
-      [1192, 480, 190, 0.14],
+      [64, 456, 185, 0.14],
+      [1216, 456, 185, 0.14],
       [WORLD.centerX, 380, 420, 0.08]
     ];
     ctx.save();
@@ -1089,6 +1094,14 @@ window.StudioRenderer = (function () {
       ctx.lineTo(sx - 28, y + h - 18);
       ctx.stroke();
     }
+
+    // Also show studio collision bounds subtly when Guides (G) are active
+    ctx.strokeStyle = 'rgba(255, 214, 112, 0.38)';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(BOUNDS.left, BOUNDS.top, BOUNDS.right - BOUNDS.left, BOUNDS.bottom - BOUNDS.top);
+    COLLIDERS.forEach((box) => {
+      ctx.strokeRect(box.x, box.y, box.w, box.h);
+    });
     ctx.setLineDash([]);
     ctx.restore();
   }

@@ -5,9 +5,10 @@
  * on the central parchment scroll, and an antique brass spectroscope dial.
  */
 (function () {
-  const { WORLD, PALETTE, INKS, BRUSHES, SCROLL_PAD, PROPS } = window.StudioConfig;
+  const { WORLD, PALETTE, INKS, BRUSHES, SCROLL_PAD, PROPS, SYMBOLS, PLAYER } = window.StudioConfig;
   const Input = window.StudioInput;
   const Renderer = window.StudioRenderer;
+  const Player = window.StudioPlayer;
   const AudioSynth = window.CalligAudio;
 
   // Main display canvas & offscreen parchment calligraphy layer
@@ -197,6 +198,7 @@
   }
 
   function resetStudio() {
+    Player.reset();
     state.cursor.x = WORLD.centerX;
     state.cursor.y = WORLD.centerY;
     state.selectedInkIndex = 0;
@@ -248,6 +250,24 @@
       }
     }
     return null;
+  }
+
+  function findNearestProp(x, y, maxDist) {
+    let best = null;
+    let bestDist = maxDist;
+    for (let i = 0; i < PROPS.length; i++) {
+      const p = PROPS[i];
+      if (p.type === 'scroll_pad') continue;
+      // Distance to closest edge of prop AABB so walking near wide desks/racks works cleanly
+      const cx = Math.max(p.x, Math.min(x, p.x + p.w));
+      const cy = Math.max(p.y, Math.min(y, p.y + p.h));
+      const d = Math.hypot(x - cx, y - cy);
+      if (d < bestDist) {
+        bestDist = d;
+        best = p;
+      }
+    }
+    return best;
   }
 
   function interactWithProp(prop) {
@@ -387,22 +407,30 @@
     if (Input.wasPressed('KeyC')) clearScroll();
     if (Input.wasPressed('KeyR')) resetStudio();
 
-    // Update cursor from keyboard WASD / Arrows or mouse movement
+    // 1. Update player character movement (WASD / Arrow keys) & studio collisions
     const move = Input.getMoveVector();
-    const moveSpeed = 340;
+    let nearbySymBoost = 0;
+    const scanPt = Player.getInteractPoint();
+    for (let i = 0; i < SYMBOLS.length; i++) {
+      const d = Math.hypot(SYMBOLS[i].x - scanPt.x, SYMBOLS[i].y - scanPt.y);
+      if (d < 125) {
+        nearbySymBoost = Math.max(nearbySymBoost, 1 - d / 125);
+      }
+    }
+    Player.update(dt, move, nearbySymBoost);
+
+    if (Player.state.moving) {
+      // Gently feed player movement & nearby symbol resonance into the spectroscope dial
+      feedSpectroscope(Player.state.speed * (0.45 + nearbySymBoost * 0.9), Player.state.facing);
+      if (nearbySymBoost > 0.25) {
+        state.symbolBoost = Math.max(state.symbolBoost, nearbySymBoost * 0.55);
+      }
+    }
+
+    // 2. Update mouse calligraphy brush cursor independently so player can walk AND paint
     const prevX = state.cursor.x;
     const prevY = state.cursor.y;
-
-    if (move.x !== 0 || move.y !== 0) {
-      state.cursor.usingKeyboard = true;
-      state.cursor.x = Math.max(24, Math.min(WORLD.width - 24, state.cursor.x + move.x * moveSpeed * dt));
-      state.cursor.y = Math.max(24, Math.min(WORLD.height - 24, state.cursor.y + move.y * moveSpeed * dt));
-    } else if (
-      Input.mouse.inside &&
-      (Math.abs(Input.mouse.x - Input.mouse.prevX) > 0.2 ||
-       Math.abs(Input.mouse.y - Input.mouse.prevY) > 0.2 ||
-       Input.mouse.justPressed || Input.mouse.down)
-    ) {
+    if (Input.mouse.inside) {
       state.cursor.usingKeyboard = false;
       state.cursor.x = Input.mouse.x;
       state.cursor.y = Input.mouse.y;
@@ -415,8 +443,13 @@
       state.cursor.angle = Math.atan2(state.cursor.vy, state.cursor.vx);
     }
 
-    // Hover detection for studio props
-    state.hoveredProp = findPropAt(state.cursor.x, state.cursor.y);
+    // Hover detection: prefer mouse-hovered prop, otherwise nearest prop in player reach
+    let hovered = Input.mouse.inside ? findPropAt(state.cursor.x, state.cursor.y) : null;
+    if (!hovered || hovered.type === 'scroll_pad') {
+      const nearProp = findNearestProp(Player.state.x, Player.state.y, PLAYER.interactRange);
+      if (nearProp) hovered = nearProp;
+    }
+    state.hoveredProp = hovered;
 
     // Mouse wheel cycles brush size/style quickly
     if (Input.mouse.wheelDelta !== 0) {
@@ -426,24 +459,20 @@
       showToast(`Brush: ${BRUSHES[state.selectedBrushIndex].name}`);
     }
 
-    // Keyboard interaction (E / Space)
+    // Keyboard interaction (E / Space) uses nearest prop to player carrying spectroscope
     if (Input.wasPressed('KeyE') || Input.wasPressed('Space')) {
-      if (state.hoveredProp && state.hoveredProp.type !== 'scroll_pad') {
-        interactWithProp(state.hoveredProp);
-      } else if (isInsideScrollPad(state.cursor.x, state.cursor.y)) {
-        // Stamp a graceful ink droplet burst on the scroll
-        const ink = INKS[state.selectedInkIndex];
-        drawCalligSegment(
-          state.cursor.x - 1, state.cursor.y - 1,
-          state.cursor.x + 1, state.cursor.y + 1,
-          BRUSHES[state.selectedBrushIndex].width * 1.4,
-          ink.color, 0.92, 0.72
-        );
-        spawnBurst(state.cursor.x, state.cursor.y, 'rgba(255,218,120,ALPHA)', 10);
-        AudioSynth.playChime(440);
+      const targetProp = findNearestProp(Player.state.x, Player.state.y, PLAYER.interactRange) ||
+        (state.hoveredProp && state.hoveredProp.type !== 'scroll_pad' ? state.hoveredProp : null);
+      if (targetProp) {
+        interactWithProp(targetProp);
       } else {
-        state.symbolBoost = 1.1;
-        spawnBurst(state.cursor.x, state.cursor.y, 'rgba(255,218,120,ALPHA)', 12);
+        // Trigger a golden spectroscope scan pulse from the handheld device
+        const pt = Player.getInteractPoint();
+        state.symbolBoost = 1.25;
+        spawnBurst(pt.x, pt.y, 'rgba(255,222,126,ALPHA)', 18);
+        feedSpectroscope(560, Player.state.facing);
+        AudioSynth.playChime(523.25);
+        showToast('Spectroscope harmonic scan pulse');
       }
     }
 
@@ -459,9 +488,8 @@
       }
     }
 
-    // Active calligraphy stroke drawing on the central parchment scroll
-    const canKeyboardDraw = state.cursor.usingKeyboard && (Input.isDown('ShiftLeft') || Input.isDown('ShiftRight'));
-    if ((state.drawing || canKeyboardDraw) && isInsideScrollPad(state.cursor.x, state.cursor.y)) {
+    // Active calligraphy stroke drawing on the central parchment scroll via mouse drag
+    if (state.drawing && isInsideScrollPad(state.cursor.x, state.cursor.y)) {
       if (!state.lastDrawPt) {
         state.lastDrawPt = { x: state.cursor.x, y: state.cursor.y };
       }
@@ -502,7 +530,7 @@
       }
     }
 
-    if (Input.mouse.justReleased || (!Input.mouse.down && !canKeyboardDraw)) {
+    if (Input.mouse.justReleased || !Input.mouse.down) {
       if (state.drawing) AudioSynth.silence();
       state.drawing = false;
       state.lastDrawPt = null;
