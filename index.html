@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calligraphy Spectroscope — 2D Parchment Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="studio-root" class="studio-root">
+    <!-- Main Interactive 2D Studio Canvas -->
+    <canvas id="studio-canvas" aria-label="Calligraphy Spectroscope 2D Parchment Canvas"></canvas>
+
+    <!-- Top-Left Title & Live Telemetry Badge -->
+    <header class="hud-panel hud-title" aria-label="Studio status">
+      <div class="title-row">
+        <span class="seal-dot" aria-hidden="true"></span>
+        <h1>Calligraphy Spectroscope</h1>
+      </div>
+      <div class="telemetry-row">
+        <span id="hud-fps" title="Frames per second">60 FPS</span>
+        <span class="sep">·</span>
+        <span id="hud-zoom" title="Scroll zoom level">100%</span>
+        <span class="sep">·</span>
+        <span id="hud-coords" title="Cursor position on scroll">0, 0</span>
+        <span class="sep">·</span>
+        <span id="hud-state" class="state-pill">Live</span>
+      </div>
+    </header>
+
+    <!-- Top-Right Quick Actions & Shortcut Toggle -->
+    <nav class="hud-panel hud-actions" aria-label="Studio actions">
+      <button id="btn-guides" class="hud-btn active" type="button" title="Toggle parchment ruling lines (G)">
+        Guides
+      </button>
+      <button id="btn-sweep" class="hud-btn active" type="button" title="Toggle spectroscope sweep beam (Space)">
+        Sweep
+      </button>
+      <button id="btn-undo" class="hud-btn" type="button" title="Undo last stroke (Z or Ctrl+Z)">
+        Undo
+      </button>
+      <button id="btn-reset" class="hud-btn" type="button" title="Reset scroll view (R)">
+        Reset View
+      </button>
+      <button id="btn-clear" class="hud-btn danger" type="button" title="Clear parchment ink (C)">
+        Clear
+      </button>
+      <button id="btn-help" class="hud-btn" type="button" title="Toggle controls legend (H)">
+        Keys
+      </button>
+    </nav>
+
+    <!-- Right-Side Collapsible Controls Legend -->
+    <aside id="help-panel" class="hud-panel hud-help hidden" aria-label="Keyboard and mouse controls">
+      <div class="panel-heading">Controls</div>
+      <dl class="key-list">
+        <dt>Left Drag</dt><dd>Paint calligraphy stroke</dd>
+        <dt>Right / Mid Drag</dt><dd>Pan scroll parchment</dd>
+        <dt>Wheel / Shift+Wheel</dt><dd>Pan scroll / Zoom at cursor</dd>
+        <dt>A / D or ← / →</dt><dd>Scroll horizontally</dd>
+        <dt>W / S or ↑ / ↓</dt><dd>Scroll vertically</dd>
+        <dt>Q / E</dt><dd>Rotate nib angle</dd>
+        <dt>[ / ]</dt><dd>Decrease / increase nib width</dd>
+        <dt>1 – 5</dt><dd>Select ink pigment</dd>
+        <dt>G</dt><dd>Toggle ruling guides</dd>
+        <dt>Space</dt><dd>Pause / resume sweep beam</dd>
+        <dt>Z / Ctrl+Z</dt><dd>Undo last stroke</dd>
+        <dt>C</dt><dd>Clear ink layer</dd>
+        <dt>R</dt><dd>Reset view &amp; zoom</dd>
+        <dt>H</dt><dd>Show / hide this legend</dd>
+      </dl>
+    </aside>
+
+    <!-- Bottom Studio Bar: Ink Palette, Nib Controls & Live Spectroscope Readout -->
+    <footer class="hud-bottom">
+      <section class="hud-panel hud-tools" aria-label="Brush and ink controls">
+        <div class="tool-group">
+          <span class="group-label">Ink</span>
+          <div id="ink-palette" class="ink-palette" role="radiogroup" aria-label="Ink pigment swatches"></div>
+        </div>
+
+        <div class="tool-divider" aria-hidden="true"></div>
+
+        <label class="slider-group" for="slider-width">
+          <span class="group-label">Nib <strong id="val-width">22px</strong></span>
+          <input id="slider-width" type="range" min="4" max="64" step="1" value="22" />
+        </label>
+
+        <label class="slider-group" for="slider-angle">
+          <span class="group-label">Angle <strong id="val-angle">38°</strong></span>
+          <input id="slider-angle" type="range" min="0" max="179" step="1" value="38" />
+        </label>
+      </section>
+
+      <section class="hud-panel hud-spectroscope" aria-label="Live spectroscope readout">
+        <div class="spec-meta">
+          <div class="panel-heading">Spectroscope</div>
+          <div class="spec-stats">
+            <span id="spec-pigment">Sumi Carbon</span>
+            <span class="sep">·</span>
+            <span id="spec-wavelength">— nm</span>
+            <span class="sep">·</span>
+            <span id="spec-density">0%</span>
+          </div>
+        </div>
+        <canvas id="spectroscope-canvas" width="240" height="48" aria-label="Live spectral distribution graph"></canvas>
+      </section>
+    </footer>
+  </div>
+
+  <!-- Classic scripts so the app runs cleanly both over file:// and HTTP -->
+  <script src="js/config.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/parchment.js"></script>
+  <script src="js/brush.js"></script>
+  <script src="js/spectroscope.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
