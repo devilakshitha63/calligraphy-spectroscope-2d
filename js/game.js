@@ -424,6 +424,11 @@
           state.selectedInkIndex = ev.sourceChanged;
           updateHUD();
         }
+        if (ev.allUnlocked) {
+          state.symbolBoost = 2.0;
+          spawnBurst(WORLD.centerX, WORLD.centerY, 'rgba(126,245,168,ALPHA)', 40);
+          spawnBurst(WORLD.centerX, WORLD.centerY, 'rgba(255,224,132,ALPHA)', 40);
+        }
         if (ev.chime) AudioSynth.playChime(ev.chime);
         if (ev.toast) showToast(ev.toast);
       }

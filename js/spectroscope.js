@@ -195,6 +195,11 @@ window.MainSpectroscope = (function () {
         state.pulseProgress = 0;
         if (state.lockedLines.length >= elem.lines.length) {
           elem.unlocked = true;
+          const allDone = ELEMENT_LOCKS.every((e) => e.unlocked);
+          if (allDone) {
+            state.lockedLines = [];
+            return { chime: 1046.5, allUnlocked: true, toast: '★ SUCCESS! All elemental absorption lines matched & seals unlocked!' };
+          }
           const nextIdx = (state.elementIdx + 1) % ELEMENT_LOCKS.length;
           state.elementIdx = nextIdx;
           state.lockedLines = [];
@@ -563,6 +568,30 @@ window.MainSpectroscope = (function () {
 
     // ---------------- Bottom Interactive Component Control Deck ----------------
     drawControlDeck(ctx, c);
+
+    // Celebratory completion banner once all elemental absorption lines are matched
+    if (ELEMENT_LOCKS.every((e) => e.unlocked)) {
+      const bx = PANEL.x + 210;
+      const by = PANEL.y + 188;
+      const bw = PANEL.w - 420;
+      const bh = 86;
+      ctx.fillStyle = 'rgba(20, 12, 6, 0.92)';
+      roundRect(ctx, bx, by, bw, bh, 12);
+      ctx.fill();
+      ctx.strokeStyle = '#7ef5a8';
+      ctx.lineWidth = 2.4;
+      roundRect(ctx, bx, by, bw, bh, 12);
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#7ef5a8';
+      ctx.font = '700 19px "Palatino Linotype", Georgia, serif';
+      ctx.fillText('★  ALL ABSORPTION LINES MATCHED  ★', bx + bw * 0.5, by + 32);
+      ctx.fillStyle = PALETTE.goldBright;
+      ctx.font = '600 12px Consolas, monospace';
+      ctx.fillText('All 4 Elemental Seals Unlocked · Press ESC to return to the studio', bx + bw * 0.5, by + 59);
+    }
 
     ctx.restore();
   }
@@ -1027,6 +1056,7 @@ window.MainSpectroscope = (function () {
     close: () => setOpen(false),
     toggle,
     isOpen: () => state.open,
+    allUnlocked: () => ELEMENT_LOCKS.every((e) => e.unlocked),
     setSourceIndex,
     update,
     draw,
