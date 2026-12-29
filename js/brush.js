@@ -1,181 +1,342 @@
-window.CalligraphyApp = window.CalligraphyApp || {};
-
-(function (App) {
-  "use strict";
+/**
+ * Calligraphy Spectroscope 2D — Calligraphic brush & ink physics engine
+ * Supports four nib engines: Prism (spectral dispersion), Broad (chisel italic),
+ * Flex (pressure/velocity pointed nib), and Sumi (multi-filament dry brush).
+ */
+window.CalligBrush = (function () {
+  const { resolveInkColor, wavelengthToCSS, getPalette } = window.CalligConfig;
 
   /**
-   * Flat-nib calligraphy brush engine with velocity/pressure modulation,
-   * ribbon interpolation, and bounded undo history on the offscreen inkCanvas.
+   * Deterministic fast PRNG so splatters and brush bristles replay identically
+   * across undo/redo, resizes, and paper-theme toggles.
    */
-  class CalligraphyBrush {
-    constructor(parchment) {
-      this.parchment = parchment;
-      this.width = App.CONFIG.brush.defaultWidth;
-      this.angleDeg = App.CONFIG.brush.defaultAngleDeg;
-      this.inkIndex = 0;
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
 
-      this.isDrawing = false;
-      this.lastPoint = null;
-      this.lastTime = 0;
-      this.smoothSpeed = 0;
-      this.undoStack = [];
+  /**
+   * Compute instantaneous kinematic properties between previous and current points.
+   */
+  function analyzeSegment(prev2, prev, curr) {
+    const dx = curr.x - prev.x;
+    const dy = curr.y - prev.y;
+    const dist = Math.hypot(dx, dy);
+    const dt = Math.max(0.004, (curr.t - prev.t) / 1000);
+    const speed = Math.min(2600, dist / dt);
+    const angle = Math.atan2(dy, dx); // radians
+
+    let curvature = 0;
+    if (prev2) {
+      const a0 = Math.atan2(prev.y - prev2.y, prev.x - prev2.x);
+      let dAngle = angle - a0;
+      while (dAngle > Math.PI) dAngle -= Math.PI * 2;
+      while (dAngle < -Math.PI) dAngle += Math.PI * 2;
+      curvature = Math.min(2.5, Math.abs(dAngle) / Math.max(4, dist) * 42);
     }
 
-    get ink() {
-      return App.CONFIG.inks[this.inkIndex] || App.CONFIG.inks[0];
+    // Map stroke angle & speed into optical wavelength (380–750 nm)
+    const speedShift = Math.min(1, speed / 1200) * 185;
+    const angleShift = ((angle + Math.PI) / (Math.PI * 2)) * 185;
+    const wavelength = 380 + ((speedShift + angleShift) % 370);
+
+    return { dx, dy, dist, dt, speed, angle, curvature, wavelength };
+  }
+
+  /**
+   * Draw one interpolated calligraphic segment onto the ink canvas context.
+   */
+  function drawSegment(ctx, stroke, prev2, prev, curr, theme, rng) {
+    const kin = analyzeSegment(prev2, prev, curr);
+    if (kin.dist < 0.15) return kin;
+
+    const { nib, size, angle: nibAngleDeg, palette, dispersion, splatter } = stroke;
+    const nibRad = (nibAngleDeg * Math.PI) / 180;
+    const dispFrac = dispersion / 100;
+
+    // Velocity-modulated effective pressure (works gracefully for mouse & stylus)
+    const velFactor = Math.max(0.18, Math.min(1.0, 1 - kin.speed / 1650));
+    const pStart = prev.pressure !== undefined ? prev.pressure : velFactor;
+    const pEnd = curr.pressure !== undefined ? curr.pressure : velFactor;
+    const pMid = (pStart + pEnd) * 0.5;
+
+    const steps = Math.max(1, Math.min(28, Math.ceil(kin.dist / 2.2)));
+    const isLight = theme === 'washi';
+
+    ctx.save();
+    if (nib === 'prism') {
+      drawPrismSegment(ctx, prev, curr, kin, steps, nibRad, size, palette, dispFrac, pMid, theme, isLight);
+    } else if (nib === 'broad') {
+      drawBroadSegment(ctx, prev, curr, kin, steps, nibRad, size, palette, dispFrac, pMid, theme, isLight);
+    } else if (nib === 'flex') {
+      drawFlexSegment(ctx, prev, curr, kin, steps, size, palette, dispFrac, pStart, pEnd, theme, isLight);
+    } else if (nib === 'sumi') {
+      drawSumiSegment(ctx, prev, curr, kin, steps, nibRad, size, palette, dispFrac, pMid, theme, isLight, rng);
     }
 
-    setInk(index) {
-      this.inkIndex = App.clamp(index, 0, App.CONFIG.inks.length - 1);
-    }
-
-    setWidth(width) {
-      this.width = App.clamp(
-        Math.round(width),
-        App.CONFIG.brush.minWidth,
-        App.CONFIG.brush.maxWidth
-      );
-    }
-
-    setAngle(deg) {
-      const normalized = ((deg % 180) + 180) % 180;
-      this.angleDeg = normalized;
-    }
-
-    pushUndoSnapshot() {
-      const ctx = this.parchment.inkCtx;
-      const snap = ctx.getImageData(0, 0, this.parchment.width, this.parchment.height);
-      this.undoStack.push(snap);
-      if (this.undoStack.length > App.CONFIG.brush.maxUndoSteps) {
-        this.undoStack.shift();
+    // Optional delicate ink splatter droplets on brisk flicks
+    if (splatter && kin.speed > 560 && rng && rng() < Math.min(0.42, (kin.speed - 560) / 1800)) {
+      const count = 1 + Math.floor(rng() * 3);
+      for (let i = 0; i < count; i++) {
+        const spread = (rng() - 0.5) * size * 1.9;
+        const fwd = (rng() - 0.25) * size * 1.4;
+        const nx = -Math.sin(kin.angle);
+        const ny = Math.cos(kin.angle);
+        const sx = curr.x + nx * spread + Math.cos(kin.angle) * fwd;
+        const sy = curr.y + ny * spread + Math.sin(kin.angle) * fwd;
+        const r = 0.7 + rng() * (1.8 + size * 0.045);
+        const col = resolveInkColor(palette, theme, kin.wavelength + (rng() - 0.5) * 60, 0.52 + rng() * 0.35, curr.t * 0.001);
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
 
-    undo() {
-      if (this.undoStack.length === 0) return false;
-      const snap = this.undoStack.pop();
-      this.parchment.inkCtx.putImageData(snap, 0, 0);
-      return true;
-    }
+    ctx.restore();
+    return kin;
+  }
 
-    beginStroke(worldX, worldY, pressure, pointerType) {
-      this.pushUndoSnapshot();
-      this.isDrawing = true;
-      this.smoothSpeed = 0;
-      this.lastTime = performance.now();
-      this.lastPoint = { x: worldX, y: worldY, p: pressure };
+  function drawBroadSegment(ctx, prev, curr, kin, steps, nibRad, size, palette, dispFrac, pMid, theme, isLight) {
+    const hw = (size * (0.78 + 0.34 * pMid)) * 0.5;
+    const dxNib = Math.cos(nibRad) * hw;
+    const dyNib = Math.sin(nibRad) * hw;
 
-      const nibScale = pointerType === "pen" ? App.clamp(0.5 + pressure * 0.9, 0.45, 1.35) : 0.92;
-      this._stampNib(worldX, worldY, this.width * nibScale, 0.92);
-    }
+    // Slight spectral edge fringe when dispersion > 0
+    const pal = getPalette(palette);
+    const hasFringe = dispFrac > 0.12;
+    const nx = -Math.sin(kin.angle);
+    const ny = Math.cos(kin.angle);
 
-    moveStroke(worldX, worldY, pressure, pointerType) {
-      if (!this.isDrawing || !this.lastPoint) return;
+    if (hasFringe) {
+      const shift = dispFrac * 2.6;
+      const alpha = isLight ? 0.2 : 0.28;
+      const cLow = wavelengthToCSS(Math.max(380, kin.wavelength - 95), alpha);
+      const cHigh = wavelengthToCSS(Math.min(750, kin.wavelength + 95), alpha);
 
-      const now = performance.now();
-      const dt = Math.max(0.004, (now - this.lastTime) / 1000);
-      this.lastTime = now;
-
-      const dx = worldX - this.lastPoint.x;
-      const dy = worldY - this.lastPoint.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist < 0.75) return;
-
-      const speed = dist / dt;
-      this.smoothSpeed = App.lerp(this.smoothSpeed, speed, 0.3);
-
-      // Slow strokes deposit fuller ink; fast sweeps narrow slightly like real brush lift
-      const speedFactor = App.clamp(1.06 - this.smoothSpeed / 2600, 0.62, 1.08);
-      const nibScale =
-        pointerType === "pen"
-          ? App.clamp(0.42 + pressure * 0.98, 0.38, 1.38)
-          : speedFactor;
-
-      const steps = Math.max(1, Math.ceil(dist / 2.2));
-      const startW = this.width * (this.lastPoint.scale || nibScale);
-      const endW = this.width * nibScale;
-      const alpha = App.clamp(0.82 + (1 - speedFactor) * 0.14, 0.74, 0.94);
-
-      for (let i = 1; i <= steps; i++) {
-        const t = i / steps;
-        const ix = App.lerp(this.lastPoint.x, worldX, t);
-        const iy = App.lerp(this.lastPoint.y, worldY, t);
-        const iw = App.lerp(startW, endW, t);
-        this._stampNib(ix, iy, iw, alpha);
-      }
-
-      this.lastPoint = { x: worldX, y: worldY, p: pressure, scale: nibScale };
-    }
-
-    endStroke() {
-      this.isDrawing = false;
-      this.lastPoint = null;
-    }
-
-    _stampNib(x, y, nibWidth, alpha) {
-      const ctx = this.parchment.inkCtx;
-      const rad = (this.angleDeg * Math.PI) / 180;
-      const halfLen = nibWidth * 0.5;
-      const halfThick = Math.max(1.1, nibWidth * 0.12);
-
-      const cos = Math.cos(rad);
-      const sin = Math.sin(rad);
-
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = this.ink.hex;
+      ctx.fillStyle = cLow;
       ctx.beginPath();
-      ctx.ellipse(x, y, halfLen, halfThick, rad, 0, Math.PI * 2);
+      ctx.moveTo(prev.x - dxNib - nx * shift, prev.y - dyNib - ny * shift);
+      ctx.lineTo(prev.x + dxNib - nx * shift, prev.y + dyNib - ny * shift);
+      ctx.lineTo(curr.x + dxNib - nx * shift, curr.y + dyNib - ny * shift);
+      ctx.lineTo(curr.x - dxNib - nx * shift, curr.y - dyNib - ny * shift);
+      ctx.closePath();
       ctx.fill();
 
-      // Slight crisp edge core along the nib spine
-      ctx.strokeStyle = this.ink.hex;
-      ctx.lineWidth = Math.max(1.4, halfThick * 1.15);
-      ctx.lineCap = "round";
+      ctx.fillStyle = cHigh;
       ctx.beginPath();
-      ctx.moveTo(x - cos * halfLen * 0.85, y - sin * halfLen * 0.85);
-      ctx.lineTo(x + cos * halfLen * 0.85, y + sin * halfLen * 0.85);
-      ctx.stroke();
-      ctx.restore();
+      ctx.moveTo(prev.x - dxNib + nx * shift, prev.y - dyNib + ny * shift);
+      ctx.lineTo(prev.x + dxNib + nx * shift, prev.y + dyNib + ny * shift);
+      ctx.lineTo(curr.x + dxNib + nx * shift, curr.y + dyNib + ny * shift);
+      ctx.lineTo(curr.x - dxNib + nx * shift, curr.y - dyNib + ny * shift);
+      ctx.closePath();
+      ctx.fill();
     }
 
-    /**
-     * Draws the oriented calligraphy nib reticle at the pointer's screen coordinates.
-     */
-    renderCursorReticle(ctx, screenX, screenY, zoom, inside) {
-      if (!inside) return;
+    // Core crisp broad-edge polygon ribbon
+    const mainColor = resolveInkColor(palette, theme, kin.wavelength, pal.mode === 'solid' ? 0.94 : 0.92, curr.t * 0.001);
+    ctx.fillStyle = mainColor;
+    ctx.beginPath();
+    ctx.moveTo(prev.x - dxNib, prev.y - dyNib);
+    ctx.lineTo(prev.x + dxNib, prev.y + dyNib);
+    ctx.lineTo(curr.x + dxNib, curr.y + dyNib);
+    ctx.lineTo(curr.x - dxNib, curr.y - dyNib);
+    ctx.closePath();
+    ctx.fill();
 
-      const rad = (this.angleDeg * Math.PI) / 180;
-      const screenWidth = this.width * zoom;
-      const halfLen = Math.max(4, screenWidth * 0.5);
-      const halfThick = Math.max(1.8, screenWidth * 0.12);
+    // Subtle overlap bevel stroke to prevent micro-seams on tight curves
+    ctx.strokeStyle = mainColor;
+    ctx.lineWidth = 0.85;
+    ctx.stroke();
 
-      ctx.save();
-      ctx.translate(screenX, screenY);
-
-      // Soft brass targeting halo
-      ctx.strokeStyle = "rgba(212, 166, 87, 0.45)";
-      ctx.lineWidth = 1;
+    // Center metallic glint along dense downstrokes
+    const thicknessRatio = Math.abs(Math.sin(kin.angle - nibRad));
+    if (thicknessRatio > 0.55 && steps > 0) {
+      ctx.strokeStyle = isLight ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.14)';
+      ctx.lineWidth = Math.max(0.8, size * 0.07);
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(0, 0, Math.max(10, halfLen + 5), 0, Math.PI * 2);
+      ctx.moveTo(prev.x - dxNib * 0.25, prev.y - dyNib * 0.25);
+      ctx.lineTo(curr.x - dxNib * 0.25, curr.y - dyNib * 0.25);
       ctx.stroke();
-
-      // Actual flat nib silhouette angled to match stroke output
-      ctx.rotate(rad);
-      ctx.fillStyle = this.ink.hex;
-      ctx.globalAlpha = this.isDrawing ? 0.4 : 0.72;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, halfLen, halfThick, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.globalAlpha = 0.95;
-      ctx.strokeStyle = "#f4ebd9";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      ctx.restore();
     }
   }
 
-  App.CalligraphyBrush = CalligraphyBrush;
-})(window.CalligraphyApp);
+  function drawFlexSegment(ctx, prev, curr, kin, steps, size, palette, dispFrac, pStart, pEnd, theme, isLight) {
+    // True pointed-nib feel: downstrokes swell dramatically, upstrokes become razor hairlines
+    const downstrokeBias = Math.max(0, Math.sin(kin.angle));
+    const speedThin = Math.max(0.28, 1 - kin.speed / 1500);
+    const nx = -Math.sin(kin.angle);
+    const ny = Math.cos(kin.angle);
+
+    for (let i = 0; i < steps; i++) {
+      const u = (i + 1) / steps;
+      const x = prev.x + (curr.x - prev.x) * u;
+      const y = prev.y + (curr.y - prev.y) * u;
+      const p = pStart + (pEnd - pStart) * u;
+      const w = Math.max(1.1, size * (0.1 + 0.92 * p * (0.42 + 0.58 * downstrokeBias)) * (0.55 + 0.45 * speedThin));
+
+      // Chromatic halo on high dispersion
+      if (dispFrac > 0.15) {
+        const shift = dispFrac * (w * 0.36 + 1.4);
+        ctx.fillStyle = wavelengthToCSS(Math.max(380, kin.wavelength - 80), isLight ? 0.18 : 0.24);
+        ctx.beginPath();
+        ctx.arc(x - nx * shift, y - ny * shift, w * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = wavelengthToCSS(Math.min(750, kin.wavelength + 80), isLight ? 0.18 : 0.24);
+        ctx.beginPath();
+        ctx.arc(x + nx * shift, y + ny * shift, w * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const mainCol = resolveInkColor(palette, theme, kin.wavelength, 0.95, curr.t * 0.001);
+      ctx.fillStyle = mainCol;
+      ctx.beginPath();
+      ctx.arc(x, y, w * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Delicate split-nib ink shine on wide swells
+      if (w > 6) {
+        ctx.fillStyle = isLight ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.16)';
+        ctx.beginPath();
+        ctx.arc(x - nx * w * 0.12, y - ny * w * 0.12, w * 0.14, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function drawPrismSegment(ctx, prev, curr, kin, steps, nibRad, size, palette, dispFrac, pMid, theme, isLight) {
+    // Signature Calligraphy Spectroscope nib: splits the broad stroke into optically dispersed spectral bands
+    const bands = 7;
+    const hw = size * (0.48 + 0.52 * pMid) * 0.5;
+    const dxNib = Math.cos(nibRad);
+    const dyNib = Math.sin(nibRad);
+    const nx = -Math.sin(kin.angle);
+    const ny = Math.cos(kin.angle);
+    const pal = getPalette(palette);
+
+    const spreadAmount = (0.28 + dispFrac * 0.95) * size * (0.35 + Math.min(0.85, kin.curvature * 0.5 + kin.speed / 1200));
+
+    ctx.lineCap = 'round';
+    if (!isLight) {
+      ctx.globalCompositeOperation = 'screen';
+    }
+
+    for (let b = 0; b < bands; b++) {
+      const f = (b / (bands - 1)) - 0.5; // -0.5 .. 0.5
+      const bandWave = 400 + (b / (bands - 1)) * 315;
+      const offsetNib = f * hw * 1.45;
+      const offsetDisp = f * spreadAmount * 0.72;
+      const ox = dxNib * offsetNib + nx * offsetDisp;
+      const oy = dyNib * offsetNib + ny * offsetDisp;
+
+      let col;
+      if (pal.mode === 'spectral') {
+        col = wavelengthToCSS(bandWave, isLight ? 0.58 : 0.62);
+      } else if (pal.mode === 'aurora') {
+        col = wavelengthToCSS(420 + ((b * 42 + curr.t * 0.08) % 290), isLight ? 0.52 : 0.6);
+      } else {
+        // Blend pigment core with spectral dispersion edges
+        const edgeMix = Math.abs(f) * 2;
+        col = edgeMix > 0.42
+          ? wavelengthToCSS(bandWave, (isLight ? 0.42 : 0.5) * (0.35 + dispFrac * 0.65))
+          : resolveInkColor(palette, theme, kin.wavelength, isLight ? 0.78 : 0.72, curr.t * 0.001);
+      }
+
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(1.2, (size / bands) * (1.25 + pMid * 0.85));
+      ctx.beginPath();
+      ctx.moveTo(prev.x + ox, prev.y + oy);
+      ctx.lineTo(curr.x + ox, curr.y + oy);
+      ctx.stroke();
+    }
+
+    // Crisp luminous core spine so strokes stay legible and razor-sharp
+    ctx.globalCompositeOperation = 'source-over';
+    const coreWidth = Math.max(1.3, size * (0.14 + 0.16 * pMid));
+    const coreAlpha = isLight ? 0.55 : 0.78;
+    const coreCol = pal.mode === 'spectral'
+      ? (isLight ? `rgba(26, 23, 20, ${coreAlpha})` : `rgba(255, 250, 238, ${coreAlpha})`)
+      : resolveInkColor(palette, theme, kin.wavelength, coreAlpha, curr.t * 0.001);
+
+    ctx.strokeStyle = coreCol;
+    ctx.lineWidth = coreWidth;
+    ctx.beginPath();
+    ctx.moveTo(prev.x, prev.y);
+    ctx.lineTo(curr.x, curr.y);
+    ctx.stroke();
+  }
+
+  function drawSumiSegment(ctx, prev, curr, kin, steps, nibRad, size, palette, dispFrac, pMid, theme, isLight, rng) {
+    // Organic sumi ink wash with multi-filament dry-brush "kasure" effect at high speed
+    const dryness = Math.max(0, Math.min(0.85, (kin.speed - 280) / 1050));
+    const filaments = Math.max(8, Math.min(22, Math.round(size * 0.55)));
+    const nx = -Math.sin(kin.angle);
+    const ny = Math.cos(kin.angle);
+    const hw = size * (0.42 + 0.65 * pMid) * 0.5;
+    const dxNib = Math.cos(nibRad) * 0.35 + nx * 0.65;
+    const dyNib = Math.sin(nibRad) * 0.35 + ny * 0.65;
+    const norm = Math.hypot(dxNib, dyNib) || 1;
+    const bx = dxNib / norm;
+    const by = dyNib / norm;
+
+    ctx.lineCap = 'round';
+    for (let i = 0; i < filaments; i++) {
+      // Skip outer bristles as speed increases to create flying-white dry-brush streaks
+      const frac = filaments > 1 ? (i / (filaments - 1)) * 2 - 1 : 0; // -1 .. 1
+      const skipProb = dryness * (0.2 + Math.abs(frac) * 0.68);
+      if (rng && rng() < skipProb) continue;
+
+      const jitter = rng ? (rng() - 0.5) * 1.6 : 0;
+      const offset = frac * hw + jitter;
+      const alpha = (0.24 + (1 - Math.abs(frac)) * 0.42) * (1 - dryness * 0.45);
+      const col = dispFrac > 0.2 && Math.abs(frac) > 0.72
+        ? wavelengthToCSS(kin.wavelength + frac * 110, alpha * 0.75)
+        : resolveInkColor(palette, theme, kin.wavelength + frac * 25, isLight ? alpha * 0.92 : alpha, curr.t * 0.001);
+
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(1, (size / filaments) * (1.85 + pMid * 0.9));
+      ctx.beginPath();
+      ctx.moveTo(prev.x + bx * offset, prev.y + by * offset);
+      ctx.lineTo(curr.x + bx * offset, curr.y + by * offset);
+      ctx.stroke();
+    }
+
+    // Wet-edge subtle bleed on slow deliberate brush strokes
+    if (dryness < 0.22) {
+      ctx.strokeStyle = resolveInkColor(palette, theme, kin.wavelength, isLight ? 0.08 : 0.06, curr.t * 0.001);
+      ctx.lineWidth = hw * 2.25;
+      ctx.beginPath();
+      ctx.moveTo(prev.x, prev.y);
+      ctx.lineTo(curr.x, curr.y);
+      ctx.stroke();
+    }
+  }
+
+  /**
+   * Render a complete saved stroke cleanly (for resize, theme switch, undo/redo).
+   */
+  function drawFullStroke(ctx, stroke, theme) {
+    const pts = stroke.points;
+    if (!pts || pts.length < 2) return;
+    const rng = mulberry32(stroke.seed || 1337);
+    for (let i = 1; i < pts.length; i++) {
+      const prev2 = i >= 2 ? pts[i - 2] : null;
+      drawSegment(ctx, stroke, prev2, pts[i - 1], pts[i], theme, rng);
+    }
+  }
+
+  return {
+    mulberry32,
+    analyzeSegment,
+    drawSegment,
+    drawFullStroke
+  };
+})();
