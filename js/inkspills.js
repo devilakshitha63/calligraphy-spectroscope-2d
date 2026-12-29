@@ -8,22 +8,69 @@ window.InkSpills = (function () {
   const { BOUNDS, PALETTE } = window.StudioConfig;
 
   const spills = [
-    { x: 420, y: 618, vx: 68, vy: 22, r: 28, baseR: 26, maxR: 64, expandSpeed: 0.55, phase: 0.0, warnCooldown: 0 },
-    { x: 840, y: 642, vx: -62, vy: -26, r: 30, baseR: 28, maxR: 66, expandSpeed: 0.48, phase: 1.8, warnCooldown: 0 },
-    { x: 148, y: 268, vx: 20, vy: 58, r: 24, baseR: 22, maxR: 54, expandSpeed: 0.62, phase: 3.1, warnCooldown: 0 },
-    { x: 1134, y: 292, vx: -22, vy: 54, r: 24, baseR: 22, maxR: 54, expandSpeed: 0.58, phase: 4.4, warnCooldown: 0 }
+    { x: 420, y: 618, vx: 112, vy: 36, r: 28, baseR: 24, maxR: 68, expandSpeed: 0.95, phase: 0.0, warnCooldown: 0, dirTimer: 2.2 },
+    { x: 840, y: 642, vx: -108, vy: -42, r: 30, baseR: 26, maxR: 70, expandSpeed: 0.88, phase: 1.8, warnCooldown: 0, dirTimer: 2.8 },
+    { x: 148, y: 268, vx: 38, vy: 98, r: 24, baseR: 20, maxR: 56, expandSpeed: 1.05, phase: 3.1, warnCooldown: 0, dirTimer: 2.5 },
+    { x: 1134, y: 292, vx: -42, vy: 92, r: 24, baseR: 20, maxR: 56, expandSpeed: 0.98, phase: 4.4, warnCooldown: 0, dirTimer: 3.0 }
   ];
 
+  // Incoming ink hazard telegraph warnings before spawning a new spill
+  const warnings = [];
+  let spawnTimer = 5.5;
   let time = 0;
 
   function update(dt, playerState) {
     time += dt;
     let playerHit = false;
 
+    // Periodically spawn a telegraph warning before a new fast ink hazard appears
+    spawnTimer -= dt;
+    if (spawnTimer <= 0 && spills.length + warnings.length < 6) {
+      spawnTimer = 6.5;
+      warnings.push({
+        x: 240 + Math.random() * 800,
+        y: 590 + Math.random() * 82,
+        timer: 1.6,
+        maxTimer: 1.6
+      });
+    }
+
+    for (let w = warnings.length - 1; w >= 0; w--) {
+      warnings[w].timer -= dt;
+      if (warnings[w].timer <= 0) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 115 + Math.random() * 35;
+        spills.push({
+          x: warnings[w].x,
+          y: warnings[w].y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          r: 22,
+          baseR: 20,
+          maxR: 58,
+          expandSpeed: 1.0,
+          phase: Math.random() * 6,
+          warnCooldown: 0,
+          dirTimer: 2.0 + Math.random() * 1.5
+        });
+        warnings.splice(w, 1);
+      }
+    }
+
     for (let i = 0; i < spills.length; i++) {
       const s = spills[i];
-      s.phase += dt * 3.2;
+      s.phase += dt * 3.8;
       if (s.warnCooldown > 0) s.warnCooldown -= dt;
+
+      // Periodically change movement direction
+      s.dirTimer -= dt;
+      if (s.dirTimer <= 0) {
+        s.dirTimer = 1.8 + Math.random() * 2.2;
+        const spd = Math.hypot(s.vx, s.vy) || 110;
+        const a = Math.atan2(s.vy, s.vx) + (Math.random() - 0.5) * 2.1;
+        s.vx = Math.cos(a) * spd;
+        s.vy = Math.sin(a) * spd;
+      }
 
       // Dynamically expand and contract to temporarily block pathways
       const expandWave = 0.5 + 0.5 * Math.sin(time * s.expandSpeed + s.phase);
@@ -76,6 +123,25 @@ window.InkSpills = (function () {
 
   function draw(ctx) {
     ctx.save();
+
+    // 0. Incoming hazard telegraph warning animations
+    for (let w = 0; w < warnings.length; w++) {
+      const warn = warnings[w];
+      const frac = 1 - warn.timer / warn.maxTimer;
+      const rad = 14 + frac * 34;
+      ctx.strokeStyle = `rgba(255, 110, 82, ${(0.35 + (1 - frac) * 0.6).toFixed(3)})`;
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(warn.x, warn.y, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#ff9880';
+      ctx.font = '700 10px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('! INCOMING', warn.x, warn.y + 3);
+    }
+
     for (let i = 0; i < spills.length; i++) {
       const s = spills[i];
       const pulse = 0.5 + 0.5 * Math.sin(time * 5.4 + s.phase);
