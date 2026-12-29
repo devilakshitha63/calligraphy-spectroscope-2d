@@ -26,6 +26,8 @@
       </div>
 
       <nav class="studio-controls" aria-label="Studio controls">
+        <button id="btnSpectro" class="ctrl-btn" title="Open Optical Spectroscope Bench (O)">Spectroscope</button>
+        <button id="btnEmitter" class="ctrl-btn active" title="Cycle Spectral Light Emitter Band (V)">Emitter</button>
         <button id="btnGuides" class="ctrl-btn" title="Toggle Scroll Guides (G)">Guides</button>
         <button id="btnLanterns" class="ctrl-btn active" title="Toggle Lantern Light (L)">Lanterns</button>
         <button id="btnAudio" class="ctrl-btn" title="Toggle Chimes & Brush Audio">Audio</button>
@@ -44,14 +46,13 @@
     <!-- Compact Keyboard & Mouse Legend Footer -->
     <footer class="studio-footer">
       <span><kbd>WASD</kbd>/<kbd>Arrows</kbd> Walk Scholar</span>
+      <span><kbd>O</kbd> Spectroscope Bench</span>
+      <span><kbd>V</kbd> Emitter Band (<kbd>Shift+V</kbd> Off)</span>
       <span><kbd>E</kbd>/<kbd>Space</kbd> Scan / Interact</span>
       <span>Mouse Drag on Scroll: Paint Ink</span>
       <span><kbd>1</kbd>–<kbd>4</kbd> Ink Bottles</span>
-      <span><kbd>B</kbd> Brush</span>
       <span><kbd>G</kbd> Guides &amp; Bounds</span>
       <span><kbd>L</kbd> Lanterns</span>
-      <span><kbd>P</kbd> Pause</span>
-      <span><kbd>R</kbd> Reset</span>
     </footer>
   </div>
 
@@ -60,6 +61,8 @@
   <script src="js/audio.js"></script>
   <script src="js/input.js"></script>
   <script src="js/player.js"></script>
+  <script src="js/emitter.js"></script>
+  <script src="js/spectroscope.js"></script>
   <script src="js/studio.js"></script>
   <script src="js/game.js"></script>
 </body>

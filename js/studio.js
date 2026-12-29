@@ -880,7 +880,12 @@ window.StudioRenderer = (function () {
       drawPropHighlight(ctx, state.hoveredProp, time);
     }
 
-    // 6b. Player character carrying small antique brass spectroscope
+    // 6b. Spectral light emitter & colored photon particle bands
+    if (window.SpectralEmitter) {
+      window.SpectralEmitter.draw(ctx);
+    }
+
+    // 6c. Player character carrying small antique brass spectroscope
     if (window.StudioPlayer) {
       const activeInk = INKS[state.selectedInkIndex] || INKS[0];
       window.StudioPlayer.draw(ctx, time, activeInk.color);

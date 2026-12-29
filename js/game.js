@@ -9,6 +9,8 @@
   const Input = window.StudioInput;
   const Renderer = window.StudioRenderer;
   const Player = window.StudioPlayer;
+  const Emitter = window.SpectralEmitter;
+  const Spectro = window.MainSpectroscope;
   const AudioSynth = window.CalligAudio;
 
   // Main display canvas & offscreen parchment calligraphy layer
@@ -32,6 +34,8 @@
   const btnAudio = document.getElementById('btnAudio');
   const btnClear = document.getElementById('btnClear');
   const btnReset = document.getElementById('btnReset');
+  const btnSpectro = document.getElementById('btnSpectro');
+  const btnEmitter = document.getElementById('btnEmitter');
 
   // Core game/studio state
   const state = {
@@ -142,6 +146,22 @@
     });
     btnClear.addEventListener('click', clearScroll);
     btnReset.addEventListener('click', resetStudio);
+    if (btnSpectro) {
+      btnSpectro.addEventListener('click', () => {
+        const open = Spectro.toggle();
+        if (open) Spectro.setSourceIndex(state.selectedInkIndex);
+        btnSpectro.classList.toggle('active', open);
+        AudioSynth.playChime(open ? 587.33 : 392);
+        showToast(open ? 'Optical spectroscope bench opened' : 'Spectroscope closed');
+      });
+    }
+    if (btnEmitter) {
+      btnEmitter.addEventListener('click', () => {
+        const label = Emitter.cycleBand();
+        AudioSynth.playChime(659.25);
+        showToast(`Light emitter: ${label}`);
+      });
+    }
 
     window.addEventListener('resize', fitCanvasToViewport);
   }
@@ -385,8 +405,50 @@
       return;
     }
 
+    // Toggle main adjustable optical spectroscope bench (O)
+    if (Input.wasPressed('KeyO')) {
+      const open = Spectro.toggle();
+      if (open) Spectro.setSourceIndex(state.selectedInkIndex);
+      if (btnSpectro) btnSpectro.classList.toggle('active', open);
+      AudioSynth.playChime(open ? 587.33 : 392);
+      showToast(open ? 'Optical spectroscope bench opened' : 'Spectroscope closed');
+      Input.endFrame();
+      return;
+    }
+
+    // While the main spectroscope bench is open, route keyboard & mouse to it
+    if (Spectro.isOpen()) {
+      const ev = Spectro.update(dt, Input);
+      if (ev) {
+        if (ev.sourceChanged !== undefined) {
+          state.selectedInkIndex = ev.sourceChanged;
+          updateHUD();
+        }
+        if (ev.chime) AudioSynth.playChime(ev.chime);
+        if (ev.toast) showToast(ev.toast);
+      }
+      if (btnSpectro) btnSpectro.classList.toggle('active', Spectro.isOpen());
+      Emitter.update(dt);
+      Input.endFrame();
+      return;
+    }
+
     state.time += dt;
     state.symbolBoost = Math.max(0, state.symbolBoost - dt * 0.55);
+    Emitter.update(dt);
+
+    // Cycle spectral light emitter wavelength band (V) or toggle power (Shift+V)
+    if (Input.wasPressed('KeyV')) {
+      if (Input.isDown('ShiftLeft') || Input.isDown('ShiftRight')) {
+        const on = Emitter.toggle();
+        AudioSynth.playChime(on ? 659.25 : 293.66);
+        showToast(on ? 'Spectral light emitter activated' : 'Spectral light emitter off');
+      } else {
+        const label = Emitter.cycleBand();
+        AudioSynth.playChime(587.33);
+        showToast(`Emitter band: ${label}`);
+      }
+    }
 
     // Quick number keys 1-4 select ink bottles
     if (Input.wasPressed('Digit1')) { state.selectedInkIndex = 0; updateHUD(); showToast(`Ink: ${INKS[0].name}`); }
@@ -476,15 +538,29 @@
       }
     }
 
-    // Mouse click on interactive studio props or start drawing on scroll pad
+    // Mouse click on emitter, interactive studio props, or start drawing on scroll pad
     if (Input.mouse.justPressed) {
-      const prop = findPropAt(state.cursor.x, state.cursor.y);
-      if (prop && prop.type !== 'scroll_pad') {
-        interactWithProp(prop);
-      } else if (isInsideScrollPad(state.cursor.x, state.cursor.y)) {
-        state.drawing = true;
-        state.lastDrawPt = { x: state.cursor.x, y: state.cursor.y };
-        state.strokeCount++;
+      if (Emitter.isHit(state.cursor.x, state.cursor.y)) {
+        const label = Emitter.cycleBand();
+        spawnBurst(Emitter.EMITTER.x, Emitter.EMITTER.y, 'rgba(255,228,152,ALPHA)', 18);
+        AudioSynth.playChime(659.25);
+        showToast(`Emitter band: ${label}`);
+      } else if (Math.hypot(state.cursor.x - (WORLD.width - 96), state.cursor.y - (WORLD.height - 88)) <= 62) {
+        // Clicking the corner brass spectroscope dial opens the main optical bench
+        const open = Spectro.toggle();
+        if (open) Spectro.setSourceIndex(state.selectedInkIndex);
+        if (btnSpectro) btnSpectro.classList.toggle('active', open);
+        AudioSynth.playChime(open ? 587.33 : 392);
+        showToast(open ? 'Optical spectroscope bench opened' : 'Spectroscope closed');
+      } else {
+        const prop = findPropAt(state.cursor.x, state.cursor.y);
+        if (prop && prop.type !== 'scroll_pad') {
+          interactWithProp(prop);
+        } else if (isInsideScrollPad(state.cursor.x, state.cursor.y)) {
+          state.drawing = true;
+          state.lastDrawPt = { x: state.cursor.x, y: state.cursor.y };
+          state.strokeCount++;
+        }
       }
     }
 
@@ -655,6 +731,7 @@
   function render() {
     Renderer.renderDynamic(ctx, state.time, state);
     drawSpectroscopeDial(ctx);
+    Spectro.draw(ctx);
   }
 
   function loop(now) {
