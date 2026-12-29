@@ -1,263 +1,65 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="obsidian">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Calligraphy Spectroscope 2D</title>
+  <title>Calligraphy Spectroscope 2D — Ancient Parchment Studio</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Top Studio Header -->
-    <header class="topbar">
+  <div class="studio-shell">
+    <!-- Top Antique Brass Header Bar -->
+    <header class="studio-topbar">
       <div class="brand">
-        <div class="brand-emblem" aria-hidden="true">
-          <svg viewBox="0 0 32 32" width="24" height="24" fill="none">
-            <circle cx="16" cy="16" r="13" stroke="currentColor" stroke-width="1.2" opacity="0.45"/>
-            <circle cx="16" cy="16" r="7.5" stroke="currentColor" stroke-width="1" stroke-dasharray="2 2.5" opacity="0.7"/>
-            <path d="M9 23 L17 9 L23 11 L15 25 Z" stroke="url(#prismGrad)" stroke-width="1.5" stroke-linejoin="round" fill="none"/>
-            <path d="M16 14 L23 11" stroke="url(#prismGrad)" stroke-width="1.2"/>
-            <defs>
-              <linearGradient id="prismGrad" x1="9" y1="25" x2="23" y2="9" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#f0b86e"/>
-                <stop offset="50%" stop-color="#4fd1c5"/>
-                <stop offset="100%" stop-color="#9f7aea"/>
-              </linearGradient>
-            </defs>
-          </svg>
-        </div>
-        <div class="brand-text">
+        <span class="brand-seal" aria-hidden="true">書</span>
+        <div>
           <h1>Calligraphy Spectroscope</h1>
-          <span class="brand-sub">Harmonic Ink &amp; Optical Stroke Analyzer</span>
+          <p class="subtitle">Ancient Scroll &amp; Parchment Studio · 2D Canvas</p>
         </div>
       </div>
 
-      <div class="topbar-actions" role="toolbar" aria-label="Canvas actions">
-        <button id="btnUndo" class="icon-btn" title="Undo (Ctrl+Z)" disabled>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
-          <span>Undo</span>
-        </button>
-        <button id="btnRedo" class="icon-btn" title="Redo (Ctrl+Y)" disabled>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
-          <span>Redo</span>
-        </button>
-        <button id="btnReplay" class="icon-btn" title="Replay Strokes (R)">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-          <span>Replay</span>
-        </button>
-        <button id="btnClear" class="icon-btn danger" title="Clear Canvas (C)">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-          <span>Clear</span>
-        </button>
-
-        <div class="divider-v" aria-hidden="true"></div>
-
-        <button id="btnGuides" class="icon-btn active" title="Toggle Ruling Guides (G)">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="3" y1="7" x2="21" y2="7" stroke-dasharray="2 2"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="17" x2="21" y2="17" stroke-dasharray="2 2"/><line x1="10" y1="4" x2="6" y2="20" opacity="0.7"/></svg>
-        </button>
-        <button id="btnReticle" class="icon-btn active" title="Toggle Optical Nib Reticle (O)">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="7"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
-        </button>
-        <button id="btnAudio" class="icon-btn" title="Toggle Harmonic Audio Synth">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15" class="audio-off"/><line x1="16" y1="9" x2="22" y2="15" class="audio-off"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07" class="audio-on"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14" class="audio-on"/></svg>
-        </button>
-        <button id="btnTheme" class="icon-btn" title="Switch Paper Surface (Obsidian / Washi)">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-        </button>
-        <button id="btnExport" class="icon-btn primary" title="Export Artwork PNG">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span>Export</span>
-        </button>
+      <div class="hud-readouts" aria-live="polite">
+        <span class="pill" id="hudInk"><span class="dot"></span>Obsidian Ink</span>
+        <span class="pill" id="hudBrush">Master Sable</span>
+        <span class="pill mono" id="hudStatus">1280×720</span>
+        <span class="pill mono accent" id="hudFps">60 FPS</span>
       </div>
+
+      <nav class="studio-controls" aria-label="Studio controls">
+        <button id="btnGuides" class="ctrl-btn" title="Toggle Scroll Guides (G)">Guides</button>
+        <button id="btnLanterns" class="ctrl-btn active" title="Toggle Lantern Light (L)">Lanterns</button>
+        <button id="btnAudio" class="ctrl-btn" title="Toggle Chimes & Brush Audio">Audio</button>
+        <button id="btnClear" class="ctrl-btn" title="Clear Scroll (C)">Clear</button>
+        <button id="btnPause" class="ctrl-btn" title="Pause / Resume Loop (P)">Pause</button>
+        <button id="btnReset" class="ctrl-btn gold" title="Reset Studio (R)">Reset</button>
+      </nav>
     </header>
 
-    <!-- Main Workspace -->
-    <main class="workspace">
-      <!-- Left Tool Dock -->
-      <aside class="tool-dock" aria-label="Calligraphy Instruments">
-        <section class="panel-section">
-          <h2 class="section-label">Nib Instrument</h2>
-          <div class="nib-grid" id="nibSelector">
-            <button class="nib-card active" data-nib="prism" title="Spectral Prism Ribbon">
-              <span class="nib-swatch prism-icon"></span>
-              <span class="nib-name">Prism</span>
-            </button>
-            <button class="nib-card" data-nib="broad" title="Broad-Edge Chisel Nib">
-              <span class="nib-swatch broad-icon"></span>
-              <span class="nib-name">Broad</span>
-            </button>
-            <button class="nib-card" data-nib="flex" title="Pointed Flex Nib">
-              <span class="nib-swatch flex-icon"></span>
-              <span class="nib-name">Flex</span>
-            </button>
-            <button class="nib-card" data-nib="sumi" title="Sumi Dry-Brush">
-              <span class="nib-swatch sumi-icon"></span>
-              <span class="nib-name">Sumi</span>
-            </button>
-          </div>
-        </section>
-
-        <section class="panel-section">
-          <h2 class="section-label">Ink Pigment</h2>
-          <div class="palette-grid" id="paletteSelector"></div>
-        </section>
-
-        <section class="panel-section">
-          <h2 class="section-label">Nib Dynamics</h2>
-
-          <div class="control-row">
-            <div class="control-head">
-              <label for="sliderSize">Nib Width</label>
-              <output id="outSize">22 px</output>
-            </div>
-            <input type="range" id="sliderSize" min="4" max="64" step="1" value="22">
-          </div>
-
-          <div class="control-row">
-            <div class="control-head">
-              <label for="sliderAngle">Nib Angle</label>
-              <output id="outAngle">42°</output>
-            </div>
-            <input type="range" id="sliderAngle" min="0" max="180" step="1" value="42">
-          </div>
-
-          <div class="control-row">
-            <div class="control-head">
-              <label for="sliderDispersion">Dispersion</label>
-              <output id="outDispersion">65%</output>
-            </div>
-            <input type="range" id="sliderDispersion" min="0" max="100" step="1" value="65">
-          </div>
-
-          <div class="control-row">
-            <div class="control-head">
-              <label for="sliderSmooth">Stabilizer</label>
-              <output id="outSmooth">55%</output>
-            </div>
-            <input type="range" id="sliderSmooth" min="10" max="90" step="1" value="55">
-          </div>
-
-          <label class="toggle-row" for="chkSplatter">
-            <span>Ink Splatter Flick</span>
-            <input type="checkbox" id="chkSplatter" checked>
-            <span class="switch"></span>
-          </label>
-        </section>
-
-        <section class="panel-section">
-          <h2 class="section-label">Specimens</h2>
-          <div class="specimen-list" id="specimenList"></div>
-        </section>
-      </aside>
-
-      <!-- Center Calligraphy Canvas Stage -->
-      <section class="canvas-stage" id="canvasStage" aria-label="Calligraphy Drawing Stage">
-        <canvas id="bgCanvas"></canvas>
-        <canvas id="inkCanvas"></canvas>
-        <canvas id="overlayCanvas"></canvas>
-
-        <!-- Subtle optical corner calibration marks -->
-        <div class="stage-frame-corner tl" aria-hidden="true"></div>
-        <div class="stage-frame-corner tr" aria-hidden="true"></div>
-        <div class="stage-frame-corner bl" aria-hidden="true"></div>
-        <div class="stage-frame-corner br" aria-hidden="true"></div>
-
-        <div class="stage-hint" id="stageHint">
-          Draw across the parchment or select a specimen to observe its optical spectrum
-        </div>
-
-        <div class="stage-status">
-          <span id="statusStrokeCount">0 strokes</span>
-          <span class="dot">•</span>
-          <span id="statusNibReadout">Prism · 22px · 42°</span>
-        </div>
-      </section>
-
-      <!-- Right Spectroscope Analyzer Dock -->
-      <aside class="spectro-dock" aria-label="Live Spectroscope Analyzer">
-        <div class="spectro-header">
-          <div>
-            <h2 class="section-label">Optical Spectroscope</h2>
-            <div class="spectro-subtitle">Real-time Kinematic FFT &amp; Phase</div>
-          </div>
-          <div class="mode-pills" id="spectroModeSelector" role="tablist">
-            <button class="pill active" data-mode="split" role="tab" aria-selected="true">Split</button>
-            <button class="pill" data-mode="waterfall" role="tab" aria-selected="false">Band</button>
-            <button class="pill" data-mode="polar" role="tab" aria-selected="false">Polar</button>
-          </div>
-        </div>
-
-        <div class="spectro-viewport">
-          <canvas id="spectroCanvas"></canvas>
-          <div class="wavelength-scale" id="wavelengthScale" aria-hidden="true">
-            <span>380nm</span>
-            <span>490nm</span>
-            <span>580nm</span>
-            <span>650nm</span>
-            <span>750nm</span>
-          </div>
-        </div>
-
-        <!-- Live Telemetry Metrics -->
-        <div class="telemetry-grid">
-          <div class="metric-card">
-            <span class="metric-label">Peak Freq</span>
-            <span class="metric-value" id="metricFreq">0.0 <small>Hz</small></span>
-          </div>
-          <div class="metric-card">
-            <span class="metric-label">Wavelength</span>
-            <span class="metric-value" id="metricWave"><span class="wave-dot" id="waveDot"></span><span id="metricWaveVal">—</span> <small>nm</small></span>
-          </div>
-          <div class="metric-card">
-            <span class="metric-label">Velocity</span>
-            <span class="metric-value" id="metricVel">0 <small>px/s</small></span>
-          </div>
-          <div class="metric-card">
-            <span class="metric-label">Heading</span>
-            <span class="metric-value" id="metricAngle">0°</span>
-          </div>
-          <div class="metric-card">
-            <span class="metric-label">Curvature</span>
-            <span class="metric-value" id="metricCurve">0.00</span>
-          </div>
-          <div class="metric-card">
-            <span class="metric-label">Harmonic Purity</span>
-            <span class="metric-value" id="metricPurity">0%</span>
-          </div>
-        </div>
-
-        <!-- Spectral Fingerprint Strip -->
-        <section class="panel-section fingerprint-section">
-          <div class="control-head">
-            <h2 class="section-label">Ink Spectrum Signature</h2>
-            <span class="signature-tag" id="metricCoverage">0.0% cover</span>
-          </div>
-          <canvas id="signatureCanvas" height="58"></canvas>
-          <p class="signature-note">
-            Cumulative distribution of stroke energy across optical wavelengths and harmonic bands.
-          </p>
-        </section>
-
-        <!-- Keyboard Shortcut Micro Legend -->
-        <div class="shortcuts-strip">
-          <span><kbd>[</kbd><kbd>]</kbd> Size</span>
-          <span><kbd>G</kbd> Grid</span>
-          <span><kbd>O</kbd> Reticle</span>
-          <span><kbd>R</kbd> Replay</span>
-        </div>
-      </aside>
+    <!-- Full-Viewport Scaled 2D Studio Stage -->
+    <main class="canvas-frame" id="canvasFrame">
+      <canvas id="studioCanvas" width="1280" height="720" aria-label="Ancient 2D Calligraphy Studio"></canvas>
+      <div id="hudToast" class="toast" role="status" aria-live="polite"></div>
     </main>
+
+    <!-- Compact Keyboard & Mouse Legend Footer -->
+    <footer class="studio-footer">
+      <span><kbd>WASD</kbd>/<kbd>Arrows</kbd> Move Brush</span>
+      <span><kbd>Shift</kbd>+Move / Drag on Scroll: Paint Ink</span>
+      <span><kbd>1</kbd>–<kbd>4</kbd> Ink Bottles</span>
+      <span><kbd>B</kbd> / Scroll Wheel: Brush</span>
+      <span><kbd>E</kbd>/<kbd>Space</kbd> Interact</span>
+      <span><kbd>G</kbd> Guides</span>
+      <span><kbd>L</kbd> Lanterns</span>
+      <span><kbd>P</kbd> Pause</span>
+      <span><kbd>C</kbd> Clear</span>
+    </footer>
   </div>
 
-  <!-- Toast Notification -->
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-
-  <!-- Modular Application Scripts -->
+  <!-- Studio Scripts -->
   <script src="js/config.js"></script>
   <script src="js/audio.js"></script>
-  <script src="js/brush.js"></script>
-  <script src="js/spectroscope.js"></script>
-  <script src="js/presets.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/studio.js"></script>
+  <script src="js/game.js"></script>
 </body>
 </html>

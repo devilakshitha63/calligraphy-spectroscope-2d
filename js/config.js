@@ -1,167 +1,164 @@
 /**
- * Calligraphy Spectroscope 2D — Shared configuration & optical color utilities
+ * Calligraphy Spectroscope 2D — Studio dimensions, warm palette, and world constants
  */
-window.CalligConfig = (function () {
-  const NIBS = {
-    prism: { label: 'Prism', defaultSize: 22, defaultAngle: 42 },
-    broad: { label: 'Broad', defaultSize: 26, defaultAngle: 45 },
-    flex:  { label: 'Flex',  defaultSize: 18, defaultAngle: 55 },
-    sumi:  { label: 'Sumi',  defaultSize: 28, defaultAngle: 35 }
+window.StudioConfig = (function () {
+  const WORLD = {
+    width: 1280,
+    height: 720,
+    centerX: 640,
+    centerY: 360,
+    wallHeight: 152,
+    maxDpr: 2,
+    maxDelta: 0.05
   };
 
-  const PALETTES = [
+  // Warm golden, rich wood brown, aged parchment, and deep dark ink palette
+  const PALETTE = {
+    inkDeep: '#120c08',
+    inkWarm: '#1f150e',
+    inkCharcoal: '#2c1d13',
+    inkSepia: '#432b18',
+
+    woodDarkest: '#24140b',
+    woodDark: '#382012',
+    woodMid: '#56331b',
+    woodLight: '#754626',
+    woodHighlight: '#966135',
+
+    parchmentBright: '#f6e7c3',
+    parchmentLight: '#ebd3a3',
+    parchmentMid: '#d9ba84',
+    parchmentAged: '#be9860',
+    parchmentEdge: '#9b7542',
+
+    goldBright: '#ffe49c',
+    gold: '#f0b857',
+    goldDeep: '#c2832c',
+    brass: '#9d6a27',
+    amberGlow: 'rgba(255, 198, 92, 0.32)',
+
+    crimsonSeal: '#9e2f24',
+    crimsonBright: '#c94a38',
+    jadeAccent: '#4b7a62'
+  };
+
+  // Selectable inks from the studio ink bottles
+  const INKS = [
+    { id: 'sumi', name: 'Obsidian Ink', color: '#1b120c', glow: 'rgba(240, 184, 87, 0.28)', bottleColor: '#1b1512' },
+    { id: 'sepia', name: 'Amber Sepia', color: '#5c3314', glow: 'rgba(220, 148, 62, 0.38)', bottleColor: '#6d3c16' },
+    { id: 'gold', name: 'Gilded Gold', color: '#e6ae44', glow: 'rgba(255, 214, 108, 0.65)', bottleColor: '#c98f28' },
+    { id: 'cinnabar', name: 'Cinnabar Seal', color: '#a83123', glow: 'rgba(224, 92, 68, 0.48)', bottleColor: '#8d2519' }
+  ];
+
+  // Brush styles from the decorative brush rack
+  const BRUSHES = [
+    { id: 'sable', name: 'Master Sable', width: 12, taper: 0.72, angle: 42 },
+    { id: 'broad', name: 'Reed Chisel', width: 18, taper: 0.45, angle: 35 },
+    { id: 'hairline', name: 'Golden Stylus', width: 5, taper: 0.88, angle: 55 }
+  ];
+
+  // Central interactive scroll parchment drawing canvas bounds
+  const SCROLL_PAD = {
+    x: 372,
+    y: 256,
+    w: 536,
+    h: 250
+  };
+
+  // Interactive studio props (world coordinates inside 1280 x 720)
+  const PROPS = [
     {
-      id: 'spectral',
-      name: 'Full Spectrum',
-      swatch: 'linear-gradient(135deg, #7c5cff 0%, #34d3d3 36%, #f5cf5b 70%, #ef5f55 100%)',
-      primary: '#f0b86e',
-      mode: 'spectral'
+      id: 'desk_main',
+      label: 'Master Calligraphy Scroll',
+      hint: 'Click & drag to paint ink · Clear (C)',
+      x: 372, y: 256, w: 536, h: 250,
+      type: 'scroll_pad'
     },
     {
-      id: 'gold',
-      name: 'Gilded Brass',
-      swatch: 'linear-gradient(135deg, #8c5c22, #f0c26c 55%, #fff0c2)',
-      primary: '#eab75c',
-      primaryLight: '#9c681c',
-      mode: 'solid'
+      id: 'ink_sumi',
+      label: 'Obsidian Ink Bottle',
+      hint: 'Select deep dark sumi ink (1)',
+      x: 274, y: 298, w: 52, h: 66,
+      type: 'ink', inkIndex: 0
     },
     {
-      id: 'sumi',
-      name: 'Sumi Carbon',
-      swatch: 'linear-gradient(135deg, #1b1d24, #4c5261 60%, #99a1b3)',
-      primary: '#e8e4da',
-      primaryLight: '#1c1b18',
-      mode: 'solid'
+      id: 'ink_sepia',
+      label: 'Amber Sepia Bottle',
+      hint: 'Select warm sepia ink (2)',
+      x: 238, y: 368, w: 48, h: 60,
+      type: 'ink', inkIndex: 1
     },
     {
-      id: 'vermilion',
-      name: 'Cinnabar Red',
-      swatch: 'linear-gradient(135deg, #8d2219, #e4503f 65%, #ff9982)',
-      primary: '#ef604b',
-      primaryLight: '#b93424',
-      mode: 'solid'
+      id: 'ink_gold',
+      label: 'Gilded Gold Elixir',
+      hint: 'Select luminous gold ink (3)',
+      x: 944, y: 296, w: 52, h: 66,
+      type: 'ink', inkIndex: 2
     },
     {
-      id: 'azurite',
-      name: 'Indigo Azurite',
-      swatch: 'linear-gradient(135deg, #1d356b, #3c7be0 60%, #7fd1ff)',
-      primary: '#5da4ff',
-      primaryLight: '#1f4e99',
-      mode: 'solid'
+      id: 'ink_cinnabar',
+      label: 'Cinnabar Seal Ink',
+      hint: 'Select vermilion seal ink (4)',
+      x: 984, y: 368, w: 48, h: 60,
+      type: 'ink', inkIndex: 3
     },
     {
-      id: 'malachite',
-      name: 'Jade Malachite',
-      swatch: 'linear-gradient(135deg, #0d4b42, #25b39d 60%, #8bf2da)',
-      primary: '#3fd4be',
-      primaryLight: '#167567',
-      mode: 'solid'
+      id: 'brush_rack',
+      label: 'Ornate Brush Rack',
+      hint: 'Cycle decorative writing brush (B)',
+      x: 520, y: 120, w: 240, h: 92,
+      type: 'brush_rack'
     },
     {
-      id: 'amethyst',
-      name: 'Violet Amethyst',
-      swatch: 'linear-gradient(135deg, #3f226b, #8b5cf6 60%, #d4b8ff)',
-      primary: '#a78bfa',
-      primaryLight: '#5b37a6',
-      mode: 'solid'
+      id: 'scroll_left',
+      label: 'Scroll of First Light',
+      hint: 'Awaken glowing floor glyphs (E)',
+      x: 112, y: 50, w: 120, h: 170,
+      type: 'glyph_scroll', glyphGroup: 'left'
     },
     {
-      id: 'aurora',
-      name: 'Solar Aurora',
-      swatch: 'linear-gradient(135deg, #ff7b54, #f9d949 48%, #47e0c2)',
-      primary: '#f9b949',
-      mode: 'aurora'
+      id: 'scroll_right',
+      label: 'Scroll of Resonance',
+      hint: 'Awaken glowing floor glyphs (E)',
+      x: 1048, y: 50, w: 120, h: 170,
+      type: 'glyph_scroll', glyphGroup: 'right'
+    },
+    {
+      id: 'desk_west',
+      label: 'Scholar Side Desk',
+      hint: 'Inscribe a golden flourish sample',
+      x: 64, y: 454, w: 196, h: 122,
+      type: 'sample_flourish'
+    },
+    {
+      id: 'desk_east',
+      label: 'Archivist Side Desk',
+      hint: 'Toggle studio lantern glow',
+      x: 1020, y: 454, w: 196, h: 122,
+      type: 'lantern_toggle'
     }
   ];
 
-  const SPECTRO_CONFIG = {
-    fftSize: 64,
-    sampleBufferSize: 64,
-    minWavelength: 380,
-    maxWavelength: 750,
-    decayRate: 0.94
-  };
-
-  /**
-   * Approximate visible spectrum wavelength (380–750 nm) to RGB array [r, g, b].
-   * Based on Dan Bruton's perceptual spectral approximation.
-   */
-  function wavelengthToRGB(nm) {
-    let r = 0, g = 0, b = 0;
-    const w = Math.max(380, Math.min(750, nm));
-
-    if (w >= 380 && w < 440) {
-      r = -(w - 440) / (440 - 380);
-      g = 0;
-      b = 1;
-    } else if (w >= 440 && w < 490) {
-      r = 0;
-      g = (w - 440) / (490 - 440);
-      b = 1;
-    } else if (w >= 490 && w < 510) {
-      r = 0;
-      g = 1;
-      b = -(w - 510) / (510 - 490);
-    } else if (w >= 510 && w < 580) {
-      r = (w - 510) / (580 - 510);
-      g = 1;
-      b = 0;
-    } else if (w >= 580 && w < 645) {
-      r = 1;
-      g = -(w - 645) / (645 - 580);
-      b = 0;
-    } else if (w >= 645 && w <= 750) {
-      r = 1;
-      g = 0;
-      b = 0;
-    }
-
-    let factor = 1;
-    if (w >= 380 && w < 420) factor = 0.4 + 0.6 * (w - 380) / (420 - 380);
-    else if (w > 700 && w <= 750) factor = 0.4 + 0.6 * (750 - w) / (750 - 700);
-
-    const gamma = 0.82;
-    const toByte = (c) => Math.round(255 * Math.pow(Math.max(0, c * factor), gamma));
-    return [toByte(r), toByte(g), toByte(b)];
-  }
-
-  function wavelengthToCSS(nm, alpha = 1) {
-    const [r, g, b] = wavelengthToRGB(nm);
-    return alpha >= 1 ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
-  }
-
-  function hexToRGB(hex) {
-    const clean = hex.replace('#', '');
-    const n = parseInt(clean, 16);
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  }
-
-  function getPalette(id) {
-    return PALETTES.find((p) => p.id === id) || PALETTES[0];
-  }
-
-  function resolveInkColor(paletteId, theme, wavelengthNm, alpha = 1, t = 0) {
-    const p = getPalette(paletteId);
-    if (p.mode === 'spectral') {
-      return wavelengthToCSS(wavelengthNm, alpha);
-    }
-    if (p.mode === 'aurora') {
-      const shifted = 440 + ((Math.sin(t * 2.1 + wavelengthNm * 0.015) * 0.5 + 0.5) * 230);
-      return wavelengthToCSS(shifted, alpha);
-    }
-    const hex = theme === 'washi' && p.primaryLight ? p.primaryLight : p.primary;
-    const [r, g, b] = hexToRGB(hex);
-    return alpha >= 1 ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
-  }
+  // Floor & wall glowing ancient calligraphic symbols
+  const SYMBOLS = [
+    { x: 168, y: 314, glyph: '墨', size: 34, phase: 0.0, ring: true },
+    { x: 1112, y: 314, glyph: '光', size: 34, phase: 1.4, ring: true },
+    { x: 320, y: 604, glyph: '韻', size: 30, phase: 2.3, ring: true },
+    { x: 640, y: 628, glyph: '道', size: 42, phase: 0.7, ring: true },
+    { x: 960, y: 604, glyph: '華', size: 30, phase: 3.1, ring: true },
+    { x: 400, y: 92, glyph: '風', size: 22, phase: 1.9, ring: false },
+    { x: 880, y: 92, glyph: '金', size: 22, phase: 4.1, ring: false },
+    { x: 172, y: 122, glyph: '書', size: 32, phase: 2.8, ring: false },
+    { x: 1108, y: 122, glyph: '心', size: 32, phase: 0.4, ring: false }
+  ];
 
   return {
-    NIBS,
-    PALETTES,
-    SPECTRO_CONFIG,
-    wavelengthToRGB,
-    wavelengthToCSS,
-    hexToRGB,
-    getPalette,
-    resolveInkColor
+    WORLD,
+    PALETTE,
+    INKS,
+    BRUSHES,
+    SCROLL_PAD,
+    PROPS,
+    SYMBOLS
   };
 })();

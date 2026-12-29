@@ -115,6 +115,24 @@ window.CalligAudio = (function () {
     noiseGain.gain.setTargetAtTime(speedNorm * 0.09, now, 0.025);
   }
 
+  function playChime(freq = 523.25) {
+    if (!enabled || !ctx) return;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.01, now + 0.35);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.exponentialRampToValueAtTime(0.16, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 0.7);
+  }
+
   function silence() {
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -127,6 +145,7 @@ window.CalligAudio = (function () {
     setEnabled,
     isEnabled: () => enabled,
     update,
+    playChime,
     silence
   };
 })();
